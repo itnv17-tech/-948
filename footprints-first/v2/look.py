@@ -3,10 +3,14 @@ import os; os.environ["OPENCV_IO_ENABLE_OPENEXR"] = "1"
 import cv2, numpy as np
 def read(p, z=False):
     import OpenEXR
-    with OpenEXR.File(p) as f: c = f.channels(); a = {k: np.array(x.pixels, np.float32) for k, x in c.items()}
-    k = [x for x in a if a[x].ndim == 3 and a[x].shape[2] >= 3 and "epth" not in x and ".Z" not in x]; im = a[k[0]][..., :3] if k else np.stack([a[next(x for x in a if x.endswith(q))] for q in "RGB"], -1)
-    if not z: return im
-    d = [x for x in a if x.endswith(".Z") or x.endswith("Depth.Z") or x == "Z" or "epth" in x]; dz = a[d[0]]; return im, (dz if dz.ndim == 2 else dz[..., 0])
+    im = d = None
+    with OpenEXR.File(p) as f:
+        for q in f.parts:
+            for k, c in q.channels.items():
+                if "Noisy" in k: continue
+                if k.endswith("Depth.Z") or k == "Z": d = np.minimum(np.array(c.pixels, np.float32), 1500.)
+                elif c.pixels.ndim == 3 and im is None: im = np.array(c.pixels[..., :3], np.float32)
+    return (im, d) if z else im
 def bloom(x, k=.06, thr=1., sizes=(4, 12, 40, 110)):
     h, w = x.shape[:2]; s = w/1920; b = np.maximum(x-thr, 0); b = np.minimum(b, 30); o = np.zeros_like(x)
     for q in sizes:

@@ -10,7 +10,7 @@ def strands(name, P, r, mat_, parent=None):
     bpy.context.scene.cycles_curves.shape = "RIBBONS"; bpy.context.scene.cycles_curves.subdivisions = 2; return o
 def hair_mat(name="hair", col=(.012, .008, .006), rough=.32, rand=.25, coat=.0):
     m = bpy.data.materials.new(name); m.use_nodes = True; n = N(m); n.n.clear(); b = n("ShaderNodeBsdfHairPrincipled", parametrization="COLOR"); n.set(b, "Color", col); n.set(b, "Roughness", rough); n.set(b, "Radial Roughness", .45); n.set(b, "Random Color", rand) if "Random Color" in b.inputs else None; o = n("ShaderNodeOutputMaterial"); n.l.new(b.outputs[0], o.inputs[0]); return m
-def comb(B, n=26000, seed=1, bun=True, loose=70, style="bun"):
+def comb(B, n=26000, seed=1, hood=False, loose=70):
     """두피에서 자라 뒤통수의 묶음으로 빗어 넘긴 머리카락"""
     rng = np.random.default_rng(seed); v, f, *_ = B.part(); e = (B.at("eye.L")+B.at("eye.R"))/2; c = e+V(0, .098, .032); hd = v[:, 2] > B.at("neck02")[2]; fk = hd[f].all(1); tri = np.concatenate([f[fk][:, [0, 1, 2]], f[fk][:, [0, 2, 3]]]); bvh = BVHTree.FromPolygons(v.tolist(), tri.tolist())
     A = np.cross(v[tri[:, 1]]-v[tri[:, 0]], v[tri[:, 2]]-v[tri[:, 0]]); a = np.linalg.norm(A, axis=1); G = 5200; t = rng.choice(len(tri), 60000, p=a/a.sum()); u = rng.random((60000, 2)); fl = u.sum(1) > 1; u[fl] = 1-u[fl]; p = v[tri[t, 0]]+(v[tri[t, 1]]-v[tri[t, 0]])*u[:, :1]+(v[tri[t, 2]]-v[tri[t, 0]])*u[:, 1:]
@@ -25,6 +25,8 @@ def comb(B, n=26000, seed=1, bun=True, loose=70, style="bun"):
             if h is not None: q[i] = c+r_[i]*(np.linalg.norm(np.array(h)-c)+lf[i])
         P[:, k] = q
     m = max(1, n//len(p)); ch = np.repeat(P, m, 0); off = rng.normal(0, .0021, (len(ch), 1, 3))*np.linspace(1, .8, K)[None, :, None]; wob = rng.normal(0, .0009, (len(ch), 1, 3))*np.sin(np.linspace(0, 9, K)+rng.uniform(0, 6, (len(ch), 1)))[..., None]; ch = ch+off+wob; ch[:, 0] = np.repeat(P[:, 0], m, 0)+off[:, 0]*.9; al = [ch]
+    if hood:                                                                   # 모자 속: 이마 쪽 머리만
+        fr = ch[:, 0, 1] < c[1]-.02; q = ch[fr][:, :13]; t_ = np.linspace(0, 12, K); i0 = np.minimum(t_.astype(int), 11); w = (t_-i0)[None, :, None]; return q[:, i0]*(1-w)+q[:, i0+1]*w, c
     # 묶은 머리(번)
     nb = 5200; ph = rng.uniform(0, 2*np.pi, nb); rr = rng.uniform(.4, 1, nb)**.6; th = rng.uniform(0, 2*np.pi, nb); s_ = np.linspace(0, 2.6, K); bc = bp+V(0, .012, -.004); X = []
     R1 = .021; R2 = .019*rr; ang = ph[:, None]+s_[None]*1.6; tw = th[:, None]+s_[None]*1.1; cx = np.cos(ang)*(R1+R2[:, None]*np.cos(tw)); cz = np.sin(ang)*(R1+R2[:, None]*np.cos(tw))*1.05; cy = R2[:, None]*np.sin(tw)*1.15; al.append(np.stack([cx, cy, cz], -1)+bc)
@@ -33,9 +35,10 @@ def comb(B, n=26000, seed=1, bun=True, loose=70, style="bun"):
     # 잔털
     nf = 900; b = ch[rng.integers(0, len(ch), nf)].copy(); r_ = b-c; r_ /= np.linalg.norm(r_, axis=2, keepdims=True); b += r_*(rng.uniform(.002, .016, (nf, 1, 1))*np.sin(np.linspace(0, 1, K)*rng.uniform(1, 5, (nf, 1)))[..., None]); al.append(b)
     return np.concatenate(al), c
-def tex(name, path, rough=.5, cut=True, mul=(1, 1, 1), sheen=0, spec=.5, bump=0, aniso=0, hs=None, nrm=None):
+def tex(name, path, rough=.5, cut=True, mul=(1, 1, 1), sheen=0, spec=.5, bump=0, aniso=0, hs=None, nrm=None, deblue=False):
     def b(n, p):
         t = n.img(path, n.uv()); c = t.outputs[0]
+        if deblue: r = n("ShaderNodeSeparateColor", {"Color": c}).outputs; c = n.mix(n.math("MULTIPLY", n.math("SUBTRACT", n.math("DIVIDE", r[2], n.math("ADD", r[0], .02)), 1.12), 5., clamp=True), c, n.mix(1., c, (.42, .30, .20), "MULTIPLY"))
         if hs: h = n("ShaderNodeHueSaturation", {"Color": c, "Saturation": hs[0], "Value": hs[1]}); c = h.outputs[0]
         n.set(p, "Base Color", n.mix(1., c, mul, "MULTIPLY"))
         if cut: n.set(p, "Alpha", t.outputs[1])
@@ -70,7 +73,7 @@ class Person:
             a = B.fit("eyes/high-poly", "high-poly"); add("eyes", *a[:5], tex("eye", f"{D}/eyes/materials/{eye}.png", .04, True, (.75, .72, .70), spec=.6), 1)
             for fo, nm, m in ((f"eyebrows/{brow}", brow, (.35, .28, .25)), ("eyelashes/eyelashes02", "eyelashes02", (.1, .08, .08))): add(nm, *B.fit(fo, nm)[:5], tex(nm, f"{D}/{fo}/{nm}.png", .6, True, m))
             add("teeth", *B.fit("teeth/teeth_base", "teeth_base")[:5], mat("teeth", (.55, .50, .43), .25))
-            if hair == "strand": H, s.hc = comb(B); k = H.shape[1]; o = strands("hair", H, .000055*np.linspace(1, .55, k)[None], hair_mat(), s.root); s.rigid["hair"] = ("head", o)
+            if hair == "strand": H, s.hc = comb(B, hood=outfit == "hood"); k = H.shape[1]; o = strands("hair", H, .000055*np.linspace(1, .55, k)[None], hair_mat(), s.root); s.rigid["hair"] = ("head", o)
             elif hair:
                 p = glob.glob(f"{D}/hair/{hair}/*diffuse*.png")[0]; add("hair", *B.fit(f"hair/{hair}", hair)[:5], tex("hair", p, .38, True, hairmul, spec=.45, bump=.5, aniso=.6, hs=(.55, .8)))
         if outfit: getattr(s, "wear_"+outfit)()
@@ -103,18 +106,19 @@ class Person:
         fi = np.clip((v2[:, 2]-zz[0])/(zz[-1]-zz[0])*(nz-1), 0, nz-1.001); i0 = fi.astype(int); fa = (an+np.pi)/(2*np.pi)*na; a0 = fa.astype(int) % na; a1 = (a0+1) % na; wa = fa-np.floor(fa); wzf = fi-i0; hr = (H[i0, a0]*(1-wa)+H[i0, a1]*wa)*(1-wzf)+(H[np.minimum(i0+1, nz-1), a0]*(1-wa)+H[np.minimum(i0+1, nz-1), a1]*wa)*wzf
         k = tor*np.clip((B.at("spine01")[2]-v2[:, 2])/.12, 0, 1)*(rr > .55*hr); fold = .006*np.sin(an*7+v2[:, 2]*9)+.004*np.sin(an*13-v2[:, 2]*17); nr = rr+(np.maximum(hr*.99+fold*np.clip((wz-v2[:, 2])/.2+.4, 0, 1), rr)-rr)*k; v2[:, 0] = ax[0]+d[:, 0]/rr*nr; v2[:, 1] = ax[1]+d[:, 1]/rr*nr; dz = np.clip(wz-v2[:, 2], 0, 1)*tor; v2[:, 2] -= dz*.45
         lw = np.clip(dz/.25, 0, 1)*.65; W = W.copy(); W2 = np.zeros_like(W); W2[:, B.ix["spine05"]] = 1; W = W*(1-lw[:, None])+W2*lw[:, None]
-        add("suit", v2, f, uv, fuv, W, tex("parka", img, .72, False, (.62, .66, .60), sheen=.1, spec=.3, bump=.6, hs=(.5, .9), nrm=nrm), 1)
+        pm = (up[f].mean(1) < .5); add("suit", v2, f, uv, fuv, W, [tex("parka", img, .72, False, (.62, .66, .60), sheen=.1, spec=.3, bump=.6, hs=(.4, .9), nrm=nrm, deblue=True), tex("trs", img, .85, False, (.17, .16, .17), sheen=.15, spec=.2, hs=(.15, 1.), nrm=nrm)], 1, midx=pm.astype(int))
         if hood: s.hood()
-        z = B.fit("clothes/shoes01", "shoes01"); add("shoes", *z[:5], tex("boot", f"{D}/clothes/shoes01/shoes01_diffuse.png", .55, False, (.35, .3, .28)), 1)
+        z = B.fit("clothes/shoes01", "shoes01"); add("shoes", *z[:5], tex("boot", f"{D}/clothes/shoes01/shoes01_diffuse.png", .55, False, (.13, .10, .08)), 1)
     def wear_sweater(s, col=(.30, .27, .22), infl=.012):
         B = s.B; nm = "male_casualsuit02"; v, f, uv, fuv, W, Nn = s._suit(nm, nm, None, 0, None); v2 = v+Nn*infl; leg = W[:, [B.ix[n] for n in B.names if n.startswith(("upperleg", "lowerleg", "foot"))]].sum(1); img = f"{D}/clothes/{nm}/{nm}_diffuse.png"
-        hz = B.at("upperleg01.L")[2]; pants = (v[f][:, :, 2].min(1) < hz+.012) & (leg[f].mean(1) > .1); o = s.add("suit", v2, f, uv, fuv, W, [knit("sweater", col), tex("jean", img, .85, False, (.5, .5, .55), bump=.6)], 1, midx=pants.astype(int)); return o
+        hz = B.at("upperleg01.L")[2]; pants = (v[f][:, :, 2].min(1) < hz+.012) & (leg[f].mean(1) > .1); o = s.add("suit", v2, f, uv, fuv, W, [knit("sweater", col), tex("jean", img, .85, False, (.20, .20, .22), bump=.6, hs=(.3, 1.))], 1, midx=pants.astype(int)); z = B.fit("clothes/shoes01", "shoes01"); s.add("shoes", *z[:5], tex("boot", f"{D}/clothes/shoes01/shoes01_diffuse.png", .55, False, (.13, .10, .08)), 1); return o
     def hood(s, col=(.045, .052, .046)):
         """모자를 쓴 모습: 얼굴 앞이 트인 껍질 + 털 테두리"""
         e = (s.B.at("eye.L")+s.B.at("eye.R"))/2; c = e+V(0, .092, .015); n = 72; T = np.linspace(0, 1, 26); u = np.linspace(0, 2*np.pi, n, endpoint=False); Vv = []
         for t in T:
             y = c[1]-.118+t*.262; r = 1-.86*max(0, (t-.42)/.58)**2.6; rx = .118*r+.012*math.sin(t*3); rz = .152*r+.010; dz = -.02*(1-t)+.01*t; low = np.clip(-np.sin(u), 0, 1); fold = .0035*np.sin(u*5+t*9)+.003*np.sin(u*9-t*14); x = np.cos(u)*(rx+fold+.018*low*(1-t)); z = np.sin(u)*(rz+fold+.035*low*(1-abs(t-.45)))+dz; Vv.append(np.stack([x+c[0], np.full(n, y)+.03*np.sin(u)*(1-t)*-1, z+c[2]], 1))
-        v = np.concatenate(Vv); i = np.arange(len(T)*n).reshape(-1, n); j = np.roll(i, -1, 1); f = np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4); uv = np.stack([np.repeat(T, n)*.3, np.tile(np.linspace(0, .6, n), len(T))], 1)
+        for q in (.5, .02): Vv.append(Vv[-1]*q+Vv[-1].mean(0)*(1-q)+V(0, .004, 0))
+        T = np.append(T, [1.02, 1.03]); v = np.concatenate(Vv); i = np.arange(len(T)*n).reshape(-1, n); j = np.roll(i, -1, 1); f = np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4); uv = np.stack([np.repeat(T, n)*.3, np.tile(np.linspace(0, .6, n), len(T))], 1)
         def b(nn, p): g = nn.noise(300, 4, .65, co=nn.obj()); w = nn.noise(26, 3, .55, .6, co=nn.obj()); nn.set(p, "Normal", nn.bump(nn.math("ADD", nn.math("MULTIPLY", w, 3.), nn.math("MULTIPLY", g, .3)), .45, .012))
         o = mesh("hood", v, f, mat("hoodm", col, .75, sheen=.1, spec=.3, build=b), uv=uv, fuv=f, sub=1, parent=s.root); so = o.modifiers.new("t", "SOLIDIFY"); so.thickness = .012; s.rigid["hood"] = ("head", o)
         rng = np.random.default_rng(3); m = 9000; a = rng.uniform(0, 2*np.pi, m); R = Vv[0]; q = np.stack([np.interp(a, np.append(u, 2*np.pi), np.append(R[:, k], R[0, k])) for k in range(3)], 1); rd = q-c; rd[:, 1] = 0; rd /= np.linalg.norm(rd, axis=1, keepdims=True); K = 7; s_ = np.linspace(0, 1, K); ln = rng.uniform(.018, .042, m); dr = rd*rng.uniform(.35, 1.1, (m, 1))+V(0, -1, 0)*rng.uniform(.2, 1, (m, 1))+rng.normal(0, .28, (m, 3)); P = q[:, None]+rng.normal(0, .005, (m, 1, 3))+dr[:, None]*(ln[:, None]*s_)[..., None]+V(0, 0, -1)*(ln[:, None]*s_**2*.35)[..., None]

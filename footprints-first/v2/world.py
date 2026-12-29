@@ -25,7 +25,7 @@ def _stamp(side, kind="thing"):
         else:                                                                    # 사람 부츠
             X, Y = np.meshgrid(xs, ys); L = kind[1]; q = Y/L*.30; w = .047*(1+.18*np.sin((q+.02)*17)-.16*(np.abs(q+.045) < .03)); P = np.where((np.abs(X-side*.006*np.sin(q*14)) < w*L/.30) & (((q/.15)**4+(X/(w*L/.30+1e-6))**4) < 1), 1., 0); P = P*(.86+.14*(np.sin(Y*2*np.pi/.017) > 0))
         m = (P > .3).astype(float); rng = np.random.default_rng(side+3); nz = gaussian_filter(rng.standard_normal(P.shape), 6); nz /= nz.std(); nz2 = gaussian_filter(rng.standard_normal(P.shape), 14); nz2 /= nz2.std()
-        wall = gaussian_filter(P, 1.6); rim = gaussian_filter(m, 11)*(1-gaussian_filter(m, 3)); rim = gaussian_filter(rim*np.clip(1+.35*nz+.45*nz2, .1, 2), 1.5); _pm[k] = (xs, ys, -wall*(1+.05*nz), np.clip(rim, 0, None))
+        wall = gaussian_filter(P, 2.3); rim = gaussian_filter(m, 11)*(1-gaussian_filter(m, 3)); rim = gaussian_filter(rim*np.clip(1+.30*nz+.40*nz2, .1, 2), 2.); _pm[k] = (xs, ys, -wall*(1+.05*nz), np.clip(rim, 0, None))
     return _pm[k]
 def stamp(X, Y, Z, x, y, side, rot=0., depth=.12, rim=.045, kind="thing"):
     """발자국을 높이장에 찍음. rot: 발끝 방향(도, 0=+Y)"""
@@ -37,27 +37,31 @@ class Field:
     def h(s, X, Y, fine=True, fade=None):
         Z = .16*s.drift*fnoise(X, Y, .045, 5, 3)*np.clip((np.abs(X)-1.2)/8, 0, 1)*np.clip((Y-1)/6, 0, 1); Z += .012*fnoise(X, Y*.55, .7, 6, 3)*np.clip((Y-1.4)/3, .25, 1)
         if fine: Z += .0040*fnoise(X*1.0, Y*.6, 6., 7, 2)
-        if fade is not None: Z += fade*(.0015*fnoise(X, Y*.8, 24., 12, 3)+.0012*fnoise(X, Y, 90., 8, 2))
-        for i in s.pr: x, y = print_pos(i); Z = stamp(X, Y, Z, x, y, 1 if i % 2 else -1, 0, s.depth)
-        if s.pair: Z = stamp(X, Y, Z, PAIR[0][0], PAIR[0][1], 1, 180, .165, .06); Z = stamp(X, Y, Z, PAIR[1][0], PAIR[1][1], -1, 180, .165, .06)
-        for (x, y, r, sd) in s.boots: Z = stamp(X, Y, Z, x, y, sd, r, .075, .03, ("boot", .29))
-        for (x, y, r, sd) in s.kids: Z = stamp(X, Y, Z, x, y, sd, r, .055, .02, ("boot", .19))
+        if fade is not None: Z += fade*(.0011*fnoise(X, Y*.8, 20., 12, 3)+.0005*fnoise(X, Y, 90., 8, 2))
+        Z0 = Z.copy()
+        for i in s.pr: x, y = print_pos(i); Z = stamp(X, Y, Z, x, y, 1 if i % 2 else -1, 0, s.depth, .022)
+        s.Z0 = Z0
+        if s.pair: Z = stamp(X, Y, Z, PAIR[0][0], PAIR[0][1], 1, 180, .19, .024); Z = stamp(X, Y, Z, PAIR[1][0], PAIR[1][1], -1, 180, .19, .024)
+        for (x, y, r, sd) in s.boots: Z = stamp(X, Y, Z, x, y, sd, r, .075, .016, ("boot", .29))
+        for (x, y, r, sd) in s.kids: Z = stamp(X, Y, Z, x, y, sd, r, .055, .012, ("boot", .19))
         return Z
     def build(s, mat_, fine=(), strip=.025, ys=(0.0, 72.), far=True, wide=3.):
         """fine: [(x0, x1, y0, y1, 간격), ...]"""
         done = []
         def patch(x0, x1, y0, y1, r, holes, f=True):
-            xs = np.arange(x0, x1+r*.5, r); ys_ = np.arange(y0, y1+r*.5, r); X, Y = np.meshgrid(xs, ys_); fd = np.clip(np.minimum(np.minimum(X-x0, x1-X), np.minimum(Y-y0, y1-Y))/.25, 0, 1) if r < .012 else None; v, q = grid(xs, ys_, s.h(X, Y, f, fd)); c = v[q].mean(1)
-            for a in holes: q = q[~((c[:, 0] > a[0]+r) & (c[:, 0] < a[1]-r) & (c[:, 1] > a[2]+r) & (c[:, 1] < a[3]-r))]; c = v[q].mean(1)
-            mesh("snow", v, q, mat_); done.append((x0, x1, y0, y1))
+            xs = np.arange(x0, x1+r*.5, r); ys_ = np.arange(y0, y1+r*.5, r); X, Y = np.meshgrid(xs, ys_); fd = np.clip(np.minimum(np.minimum(X-x0, x1-X), np.minimum(Y-y0, y1-Y))/.25, 0, 1) if r < .012 else None; Zz = s.h(X, Y, f, fd); dp = np.clip((s.Z0-Zz)/.11, 0, 1.4).ravel(); v, q = grid(xs, ys_, Zz); c = v[q].mean(1)
+            for a in holes:
+                if len(a) > 4: e = 1e-3; ins = ((v[q][..., 0] > a[0]+e) & (v[q][..., 0] < a[1]-e) & (v[q][..., 1] > a[2]+e) & (v[q][..., 1] < a[3]-e)); q = q[~(ins.any(1) | ((c[:, 0] > a[0]) & (c[:, 0] < a[1]) & (c[:, 1] > a[2]) & (c[:, 1] < a[3])))]; continue
+                q = q[~((c[:, 0] > a[0]+r) & (c[:, 0] < a[1]-r) & (c[:, 1] > a[2]+r) & (c[:, 1] < a[3]-r))]; c = v[q].mean(1)
+            mesh("snow", v, q, mat_, attrs={"dep": dp}); done.append((x0, x1, y0, y1))
         for a in fine: patch(*a, [])
         if strip: patch(-wide, wide, ys[0], ys[1], strip, list(done))
-        if far: patch(-30, 30, ys[0], ys[1]+8, .22, list(done)); patch(-160, 160, -120, 240, 1.6, [(-30, 30, 0, ys[1]+8)], False)
+        if far: patch(-30.4, 30.4, 0, 80, .2, list(done)); patch(-160, 160, -120, 240, 1.6, [(-30.4, 30.4, 0, 80, 1)], False)
         return s
 def snow_mat(close=False, tint=(.80, .835, .89), glint=1.):
     def b(n, p):
         co = n.pos(); g = n.noise(900 if close else 220, 3, .75, co=co); vo = n("ShaderNodeTexVoronoi", {"Vector": co, "Scale": 620. if close else 170.}); r = n("ShaderNodeSeparateColor", {"Color": vo.outputs["Color"]}).outputs; sp = n.math("GREATER_THAN", r[0], 1-.012*glint)
-        n.set(p, "Roughness", n.math("SUBTRACT", .82, n.math("MULTIPLY", sp, .62))); n.set(p, "Base Color", tint); b1 = n.bump(n.math("ADD", n.math("MULTIPLY", g, .8), n.math("MULTIPLY", n.noise(90, 4, .7, co=co), 1.1)), .32 if close else .22, .006)
+        n.set(p, "Roughness", n.math("SUBTRACT", .82, n.math("MULTIPLY", sp, .62))); dp = n("ShaderNodeAttribute", attribute_name="dep").outputs["Fac"]; n.set(p, "Base Color", n.mix(n.ramp(dp, [(.12, 0.), (1., .86)]), tint, (.115, .165, .235))); b1 = n.bump(n.math("ADD", n.math("MULTIPLY", g, .8), n.math("MULTIPLY", n.noise(90, 4, .7, co=co), 1.1)), .32 if close else .22, .006)
         nv = n("ShaderNodeVectorMath", {"Vector": vo.outputs["Color"], 1: (-.5, -.5, -.2)}, operation="ADD").outputs[0]; nv = n("ShaderNodeVectorMath", {0: b1, 1: nv}, operation="ADD").outputs[0]; nv = n("ShaderNodeVectorMath", {0: nv}, operation="NORMALIZE").outputs[0]; mx = n("ShaderNodeMix", data_type="VECTOR"); n.set(mx, 0, sp); n.set(mx, 4, b1); n.set(mx, 5, nv); n.set(p, "Normal", mx.outputs[1])
     return mat("snow", tint, .8, spec=.45, sss=.35 if close else 0, sssr=(.8, .95, 1.2), ssss=.012, build=b)
 # ------------------------------------------------------------ 깃발
@@ -133,7 +137,7 @@ def iron(name="iron", col=(.035, .035, .038), rough=.45):
 DOOR = (-.46, .46, 2.02); WIN = (1.10, 2.30, .92, 1.92); FLOOR = .10
 def door(ang=0., m=None, ir=None, bolt=0., outer=None):
     """문짝: 경첩 x=-.46, 안쪽(-Y)으로 열림. ang>0 열림. bolt 0=풀림 1=잠김"""
-    r = obj("door", None, (-.46, .0, FLOOR), (0, 0, -math.radians(ang))); W = .92; H = 1.915; planks("dleaf", (W, -.055, .004), (0, 0, 1), (-1, 0, 0), H, W, m, .15, .045, .003, 5, lens=(9, 10), parent=r)
+    r = obj("door", None, (-.46, .0, FLOOR), (0, 0, -math.radians(ang))); W = .92; H = 1.915; planks("dleaf", (W, -.055, .004), (0, 0, 1), (-1, 0, 0), H, W, m, .15, .045, .003, 5, lens=(9, 10), parent=r); box("dbk", (W/2, -.022, H/2+.004), (W/2-.004, .010, H/2-.004), mat("dk4", (.010, .007, .005), .9), bevel=0, parent=r)
     for z in (.22, 1.62): planks("dbr", (.05, -.055, z), (1, 0, 0), (0, 0, 1), .82, .13, m, .13, .026, .0, 6, lens=(9, 10), parent=r).rotation_euler = (0, 0, 0)
     for o in r.children:
         if o.name.startswith("dbr"): o.location = (0, 0, 0)
@@ -141,7 +145,11 @@ def door(ang=0., m=None, ir=None, bolt=0., outer=None):
     bz = 1.02; cyl("bolt", (.60+bolt*.17, -.108, bz), (.90+bolt*.17-.02, -.108, bz), .0095, ir, 16, parent=r); cyl("knob", (.70+bolt*.17, -.108, bz), (.70+bolt*.17, -.150, bz), .007, ir, 12, parent=r); sphere("kn", (.70+bolt*.17, -.155, bz), .012, ir, 16, parent=r)
     for x in (.635, .845): box("brk", (x, -.098, bz), (.012, .022, .022), ir, parent=r)
     box("plate", (.74, -.060, bz), (.15, .003, .035), ir, parent=r); cyl("hnd", (.80, -.10, .86), (.80, -.10, .96), .008, ir, 12, parent=r); [cyl("hs", (.80, -.055, z), (.80, -.10, z), .006, ir, 10, parent=r) for z in (.86, .96)]
-    cyl("hndo", (.80, .055, .84), (.80, .055, .98), .009, ir, 12, parent=r); [cyl("hso", (.80, .0, z), (.80, .055, z), .007, ir, 10, parent=r) for z in (.84, .98)]; return r
+    cyl("hndo", (.80, .055, .84), (.80, .055, .98), .009, ir, 12, parent=r); [cyl("hso", (.80, .0, z), (.80, .055, z), .007, ir, 10, parent=r) for z in (.84, .98)]; r["b0"] = bolt; return r
+def set_door(r, ang, bolt):
+    r.rotation_euler = (0, 0, -math.radians(ang)); d = (bolt-r["b0"])*.17
+    for o in r.children:
+        if o.name.split(".")[0] in ("bolt", "knob", "kn"): o.location.x = (o.get("x0") if "x0" in o else o.location.x)+d; o["x0"] = o.location.x-d
 def glass_mat(rough=0., dirt=.0, refl=1.):
     m = bpy.data.materials.new("glass"); m.use_nodes = True; n = N(m); n.n.clear(); g = n("ShaderNodeBsdfGlossy", {"Color": (.9, .95, 1), "Roughness": .02}); t = n("ShaderNodeBsdfTransparent", {"Color": (.93, .96, .97)}); f = n("ShaderNodeFresnel", {"IOR": 1.5}); mx = n("ShaderNodeMixShader", {0: n.math("MULTIPLY", f, 1.8*refl, clamp=True), 1: t, 2: g}); d = n("ShaderNodeBsdfDiffuse", {"Color": (.75, .82, .9)}); co = n.uv()
     e = n("ShaderNodeVectorMath", {0: co, 1: (.5, .5, 0)}, operation="SUBTRACT").outputs[0]; e = n("ShaderNodeSeparateXYZ", {0: n("ShaderNodeVectorMath", {0: e}, operation="ABSOLUTE").outputs[0]}); ed = n.math("MAXIMUM", e.outputs[0], e.outputs[1]); fr = n.ramp(n.math("ADD", n.math("MULTIPLY", ed, 1.25), n.math("MULTIPLY", n.noise(9, 7, .8, .8, co=co), .42)), [(.72, 0.), (.90, 1.)]); m2 = n("ShaderNodeMixShader", {0: n.math("MULTIPLY", fr, dirt), 1: mx.outputs[0], 2: d}); o = n("ShaderNodeOutputMaterial"); n.l.new(m2.outputs[0], o.inputs[0]); return m
@@ -174,7 +182,7 @@ def cabin_out(ang=0., wd=None, ir=None, gl=None, snow=None, glow=None, bolt=0.):
     for k_, (a, b_) in enumerate(bx):                                              # 벽에 밀려 쌓인 눈
         xs = np.linspace(a[0], b_[0], 80); t_ = np.linspace(0, 1, 14); X, T_ = np.meshgrid(xs, t_); hh = (.26+.10*fnoise(X, 0*X, .9, 21+k_, 2))*np.clip(np.minimum(X-a[0], b_[0]-X)/.35, 0, 1)**.6; Y = .06+T_*.85; Z = hh*(1-T_)**2.2+.02*fnoise(X, Y, 3., 22, 2)*(1-T_)-.015*T_; i = np.arange(80*14).reshape(14, 80); mesh("drift", np.stack([X, Y, Z], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4), snow, sub=1)
     for x in (D0-.05, D1+.05): box("jamb", (x, .0, FLOOR+DH/2-.05), (.045, .065, DH/2+.03), wd)
-    box("lint", (0, .0, DH+.03), (.56, .07, .05), wd); box("thr", (0, .015, FLOOR-.045), (.50, .075, .045), wd); door(ang, wd, ir, bolt); window(wd, gl)
+    box("lint", (0, .0, DH+.03), (.56, .07, .05), wd); box("thr", (0, .015, FLOOR-.12), (.50, .075, .12), wd); door(ang, wd, ir, bolt); window(wd, gl)
     pit = 1.15; mid = (CY)/2; ov = .62; X0, X1 = CX0-.45, CX1+.45                     # 용마루가 X축: 앞뒤로 내려오는 지붕
     for s_ in (1, -1):
         y1 = ov if s_ > 0 else CY-ov; z1 = CH-.10; a = np.array([X0, y1, z1]); run_ = mid-y1; sl = np.array([0, run_, pit+.35]); L = np.linalg.norm(sl); sl = sl/L; planks("roof", (X0, y1, z1) if s_ > 0 else (X1, y1, z1), (1, 0, 0) if s_ > 0 else (-1, 0, 0), sl, X1-X0, L, wd, .22, .03, .003, 7+s_)

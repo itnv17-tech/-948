@@ -147,10 +147,7 @@ def world(col=(.01, .015, .03), st=1., build=None):
     w = bpy.data.worlds.new("w"); scene().world = w; w.use_nodes = True; n = N(w); b = n.n.get("Background") or n("ShaderNodeBackground"); n.set(b, 0, col); n.set(b, 1, st)
     if build: build(n, b)
     return w
-def render(path, w=960, spp=32, exr=False, passes=(), crop=None, h=None):
-    S = scene(); r = S.render; r.resolution_x = w; r.resolution_y = h or int(round(w*AR/2)*2); S.cycles.samples = spp; r.use_border = crop is not None; r.use_crop_to_border = False
+def render(path, w=960, spp=32, exr=False, passes=(), crop=None, h=None, seed=0):
+    S = scene(); r = S.render; r.resolution_x = w; r.resolution_y = h or int(round(w*AR/2)*2); S.cycles.samples = spp; S.cycles.seed = seed; r.use_border = crop is not None; r.use_crop_to_border = crop is not None
     if crop: r.border_min_x, r.border_max_x, r.border_min_y, r.border_max_y = crop
-    f = r.image_settings
-    if exr: f.file_format = "OPEN_EXR_MULTILAYER" if passes else "OPEN_EXR"; f.color_depth = "16"; f.exr_codec = "DWAA"
-    else: f.file_format = "OPEN_EXR"; f.color_depth = "16"; f.exr_codec = "DWAA"
-    vl = S.view_layers[0]; vl.use_pass_z = "z" in passes; r.filepath = path; bpy.ops.render.render(write_still=True)
+    f = r.image_settings; z = "z" in passes; f.media_type = "MULTI_LAYER_IMAGE" if z else "IMAGE"; f.file_format = "OPEN_EXR_MULTILAYER" if z else "OPEN_EXR"; f.color_depth = "16"; f.exr_codec = "ZIP" if z else "DWAA"; S.view_layers[0].use_pass_z = z; r.filepath = path; bpy.ops.render.render(write_still=True)

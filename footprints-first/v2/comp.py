@@ -1,0 +1,122 @@
+"""키프레임 렌더(색+깊이) -> 24fps 영상. 깊이 재투영으로 카메라를 부드럽게 잇고, 빛줄기, 입김, 눈보라, 필름 룩을 더함."""
+import os, sys, json, math, subprocess, numpy as np, cv2, look
+from numba import njit, prange
+SP = os.environ.get("SP", "/tmp/claude-0/s/714883498024/scratchpad"); W, H = 1920, 804; FPS = 24; RD = f"{SP}/r"
+cv2.setNumThreads(1)
+def cammat(c, w=W, h=H):
+    """(loc, 3x3 [오른쪽, 위, 뒤], f픽셀)"""
+    loc = np.array(c["loc"], float); d = np.array(c["to"], float)-loc; d /= np.linalg.norm(d); up = np.array([0, 0, 1.]) if abs(d[2]) < .9999 else np.array([0, 1., 0]); r = np.cross(d, up); r /= np.linalg.norm(r); u = np.cross(r, d); a = math.radians(c.get("roll", 0)); r2 = r*math.cos(a)+u*math.sin(a); u2 = -r*math.sin(a)+u*math.cos(a); return loc, np.stack([r2, u2, -d], 1), c["lens"]/36*w
+@njit(parallel=True, fastmath=True, cache=True)
+def _splat(z, fa, Ra, la, fb, Rb, lb, W, H):
+    h, w = z.shape; s = W/w; NB = 8; bufs = np.full((NB, H, W), 1e9, np.float32); M = Rb.T@Ra; t = Rb.T@(la-lb)
+    for b in prange(NB):
+        for y in range(b*h//NB, (b+1)*h//NB):
+            for x in range(w):
+                d = min(z[y, x], 2000.); X = (x+.5-w/2)*s/fa*d; Y = -(y+.5-h/2)*s/fa*d; Z = -d
+                qx = M[0, 0]*X+M[0, 1]*Y+M[0, 2]*Z+t[0]; qy = M[1, 0]*X+M[1, 1]*Y+M[1, 2]*Z+t[1]; qz = -(M[2, 0]*X+M[2, 1]*Y+M[2, 2]*Z+t[2])
+                if qz < .01: continue
+                u = qx/qz*fb+W/2; v = -qy/qz*fb+H/2; r = s*fb/fa*d/qz*.62+.35; x0 = int(math.floor(u-r)); x1 = int(math.floor(u+r)); y0 = int(math.floor(v-r)); y1 = int(math.floor(v+r))
+                for j in range(max(0, y0), min(H-1, y1)+1):
+                    for i in range(max(0, x0), min(W-1, x1)+1):
+                        if qz < bufs[b, j, i]: bufs[b, j, i] = qz
+    o = np.empty((H, W), np.float32)
+    for j in prange(H):
+        for i in range(W):
+            m = 1e9
+            for b in range(NB): m = min(m, bufs[b, j, i])
+            o[j, i] = m
+    return o
+@njit(parallel=True, fastmath=True, cache=True)
+def _fetch(D, c, z, fa, Ra, la, fb, Rb, lb):
+    """목표 깊이 D로 역투영해 원본에서 색을 읽음. 가려졌으면 무게 0"""
+    H, W = D.shape; h, w = z.shape; s = w/W; o = np.zeros((H, W, 3), np.float32); wt = np.zeros((H, W), np.float32); M = Ra.T@Rb; t = Ra.T@(lb-la)
+    for j in prange(H):
+        for i in range(W):
+            d = D[j, i]
+            if d > 1e8: continue
+            X = (i+.5-W/2)/fb*d; Y = -(j+.5-H/2)/fb*d; Z = -d; qx = M[0, 0]*X+M[0, 1]*Y+M[0, 2]*Z+t[0]; qy = M[1, 0]*X+M[1, 1]*Y+M[1, 2]*Z+t[1]; qz = -(M[2, 0]*X+M[2, 1]*Y+M[2, 2]*Z+t[2])
+            if qz < .01: continue
+            u = (qx/qz*fa+W/2)*s-.5; v = (-qy/qz*fa+H/2)*s-.5
+            if u < -1 or v < -1 or u > w or v > h: continue
+            u = min(max(u, 0.), w-1.001); v = min(max(v, 0.), h-1.001); x0 = int(u); y0 = int(v); a = u-x0; b = v-y0; zz = min(z[y0, x0], z[y0, x0+1], z[y0+1, x0], z[y0+1, x0+1]); zm = max(z[y0, x0], z[y0, x0+1], z[y0+1, x0], z[y0+1, x0+1]); g = 1. if (qz > zz*.985-.02 and qz < zm*1.015+.02) else .004
+            for k in range(3): o[j, i, k] = (c[y0, x0, k]*(1-a)+c[y0, x0+1, k]*a)*(1-b)+(c[y0+1, x0, k]*(1-a)+c[y0+1, x0+1, k]*a)*b
+            wt[j, i] = g
+    return o, wt
+def reproject(keys, cam):
+    """keys: [(색, 깊이, 카메라, 무게)] -> 목표 카메라의 그림과 깊이"""
+    lb, Rb, fb = cammat(cam); acc = 0; ws = 1e-9; Ds = []
+    for c, z, k, w in keys: la, Ra, fa = cammat(k); Ds.append(_splat(z, fa, Ra, la, fb, Rb, lb, W, H))
+    D = np.minimum.reduce(Ds); m = cv2.erode(D, np.ones((3, 3), np.uint8)); D = np.where(D > 1e8, m, D); D = np.where(D > 1e8, 1500., D).astype(np.float32)
+    for (c, z, k, w) in keys: la, Ra, fa = cammat(k); o, g = _fetch(D, c, z, fa, Ra, la, fb, Rb, lb); g = cv2.GaussianBlur(g, (0, 0), .8)*w+1e-7; acc = acc+o*g[..., None]; ws = ws+g
+    return acc/ws[..., None], D
+def up(x): return cv2.resize(x, (W, H), interpolation=cv2.INTER_CUBIC) if x.shape[:2] != (H, W) else x
+def sharp(x, k=.35, s=1.1): return np.maximum(x+(x-cv2.GaussianBlur(x, (0, 0), s))*k, 0)
+_dis = None
+def flowmix(a, b, t, ea=1.):
+    """두 렌더 사이를 광류로 잇기 (12 -> 24fps)"""
+    global _dis
+    if _dis is None: _dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
+    g = lambda x: (np.clip(look.tone(x*ea).mean(2), 0, 1)**.45*255).astype(np.uint8); sc = .5; A = cv2.resize(g(a), None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA); B = cv2.resize(g(b), None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA); f = cv2.resize(_dis.calc(A, B, None), (a.shape[1], a.shape[0]))/sc; f2 = cv2.resize(_dis.calc(B, A, None), (a.shape[1], a.shape[0]))/sc; y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32); wa = cv2.remap(a, x-f[..., 0]*t, y-f[..., 1]*t, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); wb = cv2.remap(b, x-f2[..., 0]*(1-t), y-f2[..., 1]*(1-t), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); return wa*(1-t)+wb*t
+# ------------------------------------------------------------ 공기 중의 빛
+@njit(parallel=True, fastmath=True, cache=True)
+def _beam(D, f, R, l, P, A, cos0, cos1, g, n, far):
+    h, w = D.shape; o = np.zeros((h, w), np.float32)
+    for j in prange(h):
+        for i in range(w):
+            x = (i+.5-w/2)/f; y = -(j+.5-h/2)/f; dx = R[0, 0]*x+R[0, 1]*y-R[0, 2]; dy = R[1, 0]*x+R[1, 1]*y-R[1, 2]; dz = R[2, 0]*x+R[2, 1]*y-R[2, 2]; ln = math.sqrt(x*x+y*y+1); L = min(D[j, i]*ln, far); dx /= ln; dy /= ln; dz /= ln
+            bx = P[0]-l[0]; by = P[1]-l[1]; bz = P[2]-l[2]; tc = bx*dx+by*dy+bz*dz; dm = math.sqrt(max(1e-6, bx*bx+by*by+bz*bz-tc*tc)); a0 = math.atan2(-tc, dm); a1 = math.atan2(L-tc, dm); s = 0.
+            for k in range(n):
+                th = a0+(a1-a0)*(k+.5)/n; t = tc+dm*math.tan(th); px = l[0]+dx*t-P[0]; py = l[1]+dy*t-P[1]; pz = l[2]+dz*t-P[2]; r = math.sqrt(px*px+py*py+pz*pz)+1e-6; c = (px*A[0]+py*A[1]+pz*A[2])/r; q = min(max((c-cos1)/(cos0-cos1), 0.), 1.); s += q*q*(3-2*q)
+            o[j, i] = s/n*(a1-a0)/dm*g
+    return o
+def beam(D, cam, P, A=None, inner=10, outer=20, k=.02, col=(1, 1, 1), far=60., n=20):
+    """점광원/스폿의 산란광(등간격 각 적분). D: 화면 깊이"""
+    q = 3; d = cv2.resize(D, (W//q, H//q), interpolation=cv2.INTER_NEAREST).astype(np.float64); l, R, f = cammat(cam); A = np.array([0, 0, -1.]) if A is None else np.asarray(A, float)/np.linalg.norm(A); c0, c1 = (math.cos(math.radians(inner)), math.cos(math.radians(outer))) if inner is not None else (-1., -1.5); b = _beam(d, f/q, R, l, np.asarray(P, float), A, c0, c1, k, n, far); b = cv2.resize(b, (W, H), interpolation=cv2.INTER_LINEAR); return b[..., None]*np.array(col, np.float32)
+_nz = {}
+def noise2(seed, s, h=512, w=512):
+    if (seed, s) not in _nz: x = np.random.default_rng(seed).standard_normal((h, w)).astype(np.float32); x = cv2.GaussianBlur(np.tile(x, (3, 3)), (0, 0), s)[h:2*h, w:2*w]; _nz[(seed, s)] = x/x.std()
+    return _nz[(seed, s)]
+def tex(seed, s, X, Y): n = noise2(seed, s); return cv2.remap(n, (X % 512).astype(np.float32), (Y % 512).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
+def breath(im, t, puffs, x, y, scale, dr=(.5, -.35), col=(.5, .55, .62), k=.35):
+    """입김. puffs: 내쉬는 시각들, (x, y) 화면 좌표(0~1), scale: 폭(px)"""
+    for i, p in enumerate(puffs):
+        a = (t-p)/2.2
+        if not 0 < a < 1: continue
+        cx = x*W+dr[0]*scale*(1.6*a**.6); cy = y*H+dr[1]*scale*(1.5*a**.8); r = scale*(.10+.75*a**.65); x0, x1, y0, y1 = [int(q) for q in (max(0, cx-2.4*r), min(W, cx+2.4*r), max(0, cy-2*r), min(H, cy+2*r))]
+        if x1-x0 < 4 or y1-y0 < 4: continue
+        Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32); u = (X-cx)/r; v = (Y-cy)/r*1.35; n = tex(20+i, 14, u*70+i*99-a*40, v*70+a*70)+.6*tex(30+i, 5, u*70-a*60, v*70+a*90); m = np.clip(1-(u*u+v*v)*.42+n*.34*(.4+a), 0, 1)**1.8*min(1, a/.10)*(1-a)**1.4*k; im[y0:y1, x0:x1] = im[y0:y1, x0:x1]*(1-m[..., None]*.35)+m[..., None]*np.array(col, np.float32)
+    return im
+def blizzard(im, D, cam, t, n=9000, wind=(3.2, -.6, -1.1), k=1., seed=0, lights=(), box=14., amb=(.05, .06, .08), size=.010, dt=.016):
+    """3차원 눈송이: 바람에 날리며 카메라 주변을 채움. 등불 가까이에서 밝아짐"""
+    l, R, f = cammat(cam); rng = np.random.default_rng(seed); P0 = rng.uniform(0, 2*box, (n, 3)); ph = rng.uniform(0, 6.28, (n, 2)); sp = rng.uniform(.75, 1.25, n)
+    def at(t): q = P0+np.array(wind)*(t*sp)[:, None]+np.stack([.25*np.sin(t*1.7+ph[:, 0]), .2*np.sin(t*1.3+ph[:, 1]), .15*np.sin(t*2.1+ph[:, 0])], 1); return (q-l+box) % (2*box)-box
+    a = at(np.float64(t)); b = a+np.array(wind)*dt*sp[:, None]; ca, cb = a@R, b@R; za, zb = -ca[:, 2], -cb[:, 2]; ok = (za > .35) & (zb > .3); lay = np.zeros((H, W, 3), np.float32); ua, va, ub, vb = [q[ok] for q in (ca[:, 0]/za*f+W/2, -ca[:, 1]/za*f+H/2, cb[:, 0]/zb*f+W/2, -cb[:, 1]/zb*f+H/2)]; z = za[ok]; wp = a[ok]+l; rad = np.maximum(size*f/z, .5); e = np.array(amb)[None]*np.ones((len(z), 1))
+    for Pl, col, I in lights: d2 = ((wp-np.array(Pl))**2).sum(1)+.15; e = e+np.array(col)[None]*(I/d2)[:, None]
+    fade = np.clip(1-z/box, 0, 1)**.7*np.clip((z-.35)/.8, 0, 1); inn = (ua > -60) & (ua < W+60) & (va > -60) & (va < H+60); xi = np.clip(ua.astype(int), 0, W-1); yi = np.clip(va.astype(int), 0, H-1); vis = inn & (z < D[yi, xi])
+    for i in np.nonzero(vis)[0]:
+        r = rad[i]; al = min(1., .9*(.9/r)**.0)*fade[i]; L = math.hypot(ub[i]-ua[i], vb[i]-va[i]); al *= min(1., (2*r)/(2*r+L)*1.7); c = (e[i]*al*k*min(1, r*r*2.2)).tolist(); th = max(1, int(round(2*min(r, 14)))); cv2.line(lay, (int(ua[i]*8), int(va[i]*8)), (int(ub[i]*8), int(vb[i]*8)), c, th, cv2.LINE_AA, 3)
+    lay = cv2.GaussianBlur(lay, (0, 0), .8); return im+lay
+def shake(im, t, amp=2.2, seed=0, rot=.0010, zoom=1.012, f=1.):
+    s = lambda a, b: math.sin(t*a*f+seed*1.7+b); dx = amp*(s(2.1, 0)+.6*s(3.7, 1)+.3*s(7.9, 2)); dy = amp*(.8*s(1.7, 3)+.6*s(4.3, 4)+.35*s(8.7, 5)); M = cv2.getRotationMatrix2D((W/2, H/2), math.degrees(rot*(s(1.3, 6)+.5*s(2.9, 7))), zoom); M[0, 2] += dx; M[1, 2] += dy; return cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+# ------------------------------------------------------------ 샷 하나
+class Shot:
+    def __init__(s, name): s.n = name; s.d = f"{RD}/{name}"; s.m = json.load(open(f"{s.d}/meta.json")); s.c = {}; s.N = s.m["frames"]
+    def img(s, k, z=True):
+        if k not in s.c:
+            if len(s.c) > 3: s.c.pop(next(iter(s.c)))
+            s.c[k] = look.read(f"{s.d}/{k:04d}.exr", True) if s.m.get("z", True) else (look.read(f"{s.d}/{k:04d}.exr"), None)
+        return s.c[k]
+    def cam(s, i): return s.m["cams"][min(i, len(s.m["cams"])-1)]
+    def frame(s, i):
+        """i번째 24fps 프레임의 선형 그림과 깊이"""
+        ks = s.m["keys"]; j = max(0, int(np.searchsorted(ks, i, "right"))-1); a = ks[j]; b = ks[min(j+1, len(ks)-1)]; t = 0 if b == a else (i-a)/(b-a); cut = b in s.m.get("cuts", [])
+        if s.m["mode"] == "keys":
+            A = s.img(a); ks_ = [(A[0], A[1], s.cam(a), 1-t+1e-3)]
+            if b != a and not cut and t > 0: B = s.img(b); ks_.append((B[0], B[1], s.cam(b), t+1e-3))
+            return reproject(ks_, s.cam(i))
+        A = s.img(a); im = A[0]; D = A[1]
+        if t > 0 and not cut:
+            B = s.img(b); im = flowmix(im, B[0], t, s.m.get("ea", 1.)) if s.m.get("flow", True) else im*(1-t)+B[0]*t
+        elif t > 0: t = 0
+        return up(im), (cv2.resize(D, (W, H), interpolation=cv2.INTER_NEAREST) if D is not None else None)
+def writer(path, crf=12): return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p", path], stdin=subprocess.PIPE)

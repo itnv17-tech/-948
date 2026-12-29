@@ -3,7 +3,7 @@
 원칙
 1. 폭탄을 먼저 보여준다: 첫 장면에서 문 앞에 나란히 찍힌 발자국 한 쌍. 무언가는 반드시 거기 서게 된다.
 2. 시계를 놓는다: 발자국은 5분에 하나씩, 숲 쪽부터 사라진다. 36개 x 5분 = 180분. 자정.
-3. 보여주지 않는다: 발 -> 그림자 -> 손 -> 문틈. 전신은 문이 열릴 때까지 없다.
+3. 보여주지 않는다: 나무인 줄 알았던 것 -> 발 -> 그림자 -> 손 -> 문틈. 전신은 문이 열릴 때까지 없다.
 4. 사람은 겁이 나면 바로 도망치지 않는다: 확인하고, 재고, 부정하고, 안 보려 하고, 끝내 기다림을 못 견뎌 문을 연다.
 5. 무서웠던 단서(발자국, 거꾸로 된 목소리, 검은 그림, 뒷모습)는 마지막에 전부 다른 뜻으로 읽힌다.
 
@@ -28,6 +28,8 @@ LINES = [
  ("d4", "It had not snowed.", "눈은 오지 않았다."),
  ("d5", "I looked down to write the time.", "시간을 적으려고 고개를 숙였다."),
  ("d6", "When I looked up, there was one less.", "고개를 들자, 하나가 줄어 있었다."),
+ ("d6b", "And the tree beside it was gone.", "그 옆에 서 있던 나무도 없었다."),
+ ("d6c", "There are no trees on that field.", "그 들판에는, 나무가 없다."),
  ("d7", "They were not being covered. They were being taken back.", "덮이는 게 아니었다. 거두어지고 있었다."),
  ("d8", "One every five minutes. From the forest, toward my door.", "5분에 하나씩. 숲에서부터, 내 문을 향해."),
  ("d9", "I did the sum. Midnight.", "계산해 보았다. 자정이었다."),
