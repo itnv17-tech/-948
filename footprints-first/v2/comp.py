@@ -71,7 +71,9 @@ def _beam(D, f, R, l, P, A, cos0, cos1, g, n, far):
     return o
 def beam(D, cam, P, A=None, inner=10, outer=20, k=.02, col=(1, 1, 1), far=60., n=20):
     """점광원/스폿의 산란광(등간격 각 적분). D: 화면 깊이"""
-    q = 3; d = cv2.resize(D, (W//q, H//q), interpolation=cv2.INTER_NEAREST).astype(np.float64); l, R, f = cammat(cam); A = np.array([0, 0, -1.]) if A is None else np.asarray(A, float)/np.linalg.norm(A); c0, c1 = (math.cos(math.radians(inner)), math.cos(math.radians(outer))) if inner is not None else (-1., -1.5); b = _beam(d, f/q, R, l, np.asarray(P, float), A, c0, c1, k, n, far); b = cv2.resize(b, (W, H), interpolation=cv2.INTER_LINEAR); return b[..., None]*np.array(col, np.float32)
+    h, w = D.shape; q = 1
+    if w > 1000: q = max(1, round(w/960)); h, w = h//q, w//q
+    d = (D if q == 1 else cv2.resize(D, (w, h), interpolation=cv2.INTER_NEAREST)).astype(np.float64); l, R, f = cammat(cam); A = np.array([0, 0, -1.]) if A is None else np.asarray(A, float)/np.linalg.norm(A); c0, c1 = (math.cos(math.radians(inner)), math.cos(math.radians(outer))) if inner is not None else (-1., -1.5); b = _beam(d, f/W*w, R, l, np.asarray(P, float), A, c0, c1, k, n, far); b = cv2.resize(b, (W, H), interpolation=cv2.INTER_CUBIC); b = np.maximum(b, 0); return b[..., None]*np.array(col, np.float32)
 _nz = {}
 def noise2(seed, s, h=512, w=512):
     if (seed, s) not in _nz: x = np.random.default_rng(seed).standard_normal((h, w)).astype(np.float32); x = cv2.GaussianBlur(np.tile(x, (3, 3)), (0, 0), s)[h:2*h, w:2*w]; _nz[(seed, s)] = x/x.std()
@@ -100,23 +102,52 @@ def shake(im, t, amp=2.2, seed=0, rot=.0010, zoom=1.012, f=1.):
     s = lambda a, b: math.sin(t*a*f+seed*1.7+b); dx = amp*(s(2.1, 0)+.6*s(3.7, 1)+.3*s(7.9, 2)); dy = amp*(.8*s(1.7, 3)+.6*s(4.3, 4)+.35*s(8.7, 5)); M = cv2.getRotationMatrix2D((W/2, H/2), math.degrees(rot*(s(1.3, 6)+.5*s(2.9, 7))), zoom); M[0, 2] += dx; M[1, 2] += dy; return cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 # ------------------------------------------------------------ 샷 하나
 class Shot:
-    def __init__(s, name): s.n = name; s.d = f"{RD}/{name}"; s.m = json.load(open(f"{s.d}/meta.json")); s.c = {}; s.N = s.m["frames"]
+    def __init__(s, name): s.n = name; s.d = f"{RD}/{name}"; s.m = json.load(open(f"{s.d}/meta.json")); s.c = {}; s.a = {}; s.N = s.m["frames"]
     def img(s, k, z=True):
         if k not in s.c:
             if len(s.c) > 3: s.c.pop(next(iter(s.c)))
             s.c[k] = look.read(f"{s.d}/{k:04d}.exr", True) if s.m.get("z", True) else (look.read(f"{s.d}/{k:04d}.exr"), None)
         return s.c[k]
     def cam(s, i): return s.m["cams"][min(i, len(s.m["cams"])-1)]
+    def fx(s, i): F = s.m.get("fx") or [{}]; return F[min(i, len(F)-1)] or {}
+    def lit(s, k, i=None):
+        """키프레임 그림 + 공기 (움직임을 잇기 전에 입혀야 가장자리가 맞음)"""
+        i = k if i is None else i
+        if (k, i) not in s.a:
+            if len(s.a) > 2: s.a.pop(next(iter(s.a)))
+            im, D = s.img(k); s.a[(k, i)] = air(up(im), D, s.cam(i), s.fx(i)) if s.fx(i) else up(im)
+        return s.a[(k, i)]
     def frame(s, i):
-        """i번째 24fps 프레임의 선형 그림과 깊이"""
-        ks = s.m["keys"]; j = max(0, int(np.searchsorted(ks, i, "right"))-1); a = ks[j]; b = ks[min(j+1, len(ks)-1)]; t = 0 if b == a else (i-a)/(b-a); cut = b in s.m.get("cuts", [])
-        if s.m["mode"] == "keys":
+        """i번째 24fps 프레임의 선형 그림 (효과 포함)"""
+        ks = s.m["keys"]; mode = s.m["mode"]
+        if mode == "loop": k = i % len(ks); return fly(s.lit(k).copy(), s.img(k)[1], s.cam(i), s.fx(i), i/FPS)
+        j = max(0, int(np.searchsorted(ks, i, "right"))-1); a = ks[j]; b = ks[min(j+1, len(ks)-1)]; t = 0 if b == a else (i-a)/(b-a); cut = b in s.m.get("cuts", [])
+        if mode == "states": return fly(s.lit(a).copy(), s.img(a)[1], s.cam(i), s.fx(i), i/FPS)
+        if mode == "keys":
             A = s.img(a); ks_ = [(A[0], A[1], s.cam(a), 1-t+1e-3)]
             if b != a and not cut and t > 0: B = s.img(b); ks_.append((B[0], B[1], s.cam(b), t+1e-3))
-            return reproject(ks_, s.cam(i))
-        A = s.img(a); im = A[0]; D = A[1]
-        if t > 0 and not cut:
-            B = s.img(b); im = flowmix(im, B[0], t, s.m.get("ea", 1.)) if s.m.get("flow", True) else im*(1-t)+B[0]*t
-        elif t > 0: t = 0
-        return up(im), (cv2.resize(D, (W, H), interpolation=cv2.INTER_NEAREST) if D is not None else None)
+            im, D = (up(A[0]), A[1]) if t == 0 else reproject(ks_, s.cam(i)); return effects(im, D, s.cam(i), s.fx(i), i/FPS)
+        im = s.lit(a); D = s.img(a)[1]
+        if t > 0 and not cut: im = flowmix(im, s.lit(b), t, s.m.get("ea", 1.)) if s.m.get("flow", True) else im*(1-t)+s.lit(b)*t
+        return fly(im.copy(), D, s.cam(i), s.fx(i), i/FPS)
+def proj(cam, p):
+    """세계 좌표 -> 화면 (0~1, 0~1, 거리)"""
+    l, R, f = cammat(cam); q = R.T@(np.asarray(p, float)-l); d = -q[2]; return (q[0]/d*f/W+.5, .5-q[1]/d*f/H, d) if d > .05 else (-9, -9, d)
+def air(im, D, cam, fx):
+    """공기: 거리 안개와 빛줄기. D는 렌더 해상도 그대로 (물체 가장자리가 계단지지 않게)"""
+    im = np.nan_to_num(im).astype(np.float32)
+    if "haze" in fx:
+        col, st, be, mx = fx["haze"]; k = max(3, int(round(D.shape[1]/768*2))*2+1); K = np.ones((k, k), np.uint8); Dh = cv2.erode(cv2.dilate(D, K), K); Dh = np.where(Dh > 60, 80, Dh).astype(np.float32); a = (mx*(1-np.exp(-np.maximum(0, Dh-st)/be))).astype(np.float32); a = cv2.GaussianBlur(a, (0, 0), .6)
+        if a.shape != (H, W): a = np.clip(cv2.resize(a, (W, H), interpolation=cv2.INTER_CUBIC), 0, 1)
+        a = a[..., None]; im = im*(1-a)+np.array(col, np.float32)*a
+    for b in fx.get("beam", []): im = im+beam(D, cam, b["P"], b.get("A"), b.get("inner", 8), b.get("outer", 14), b.get("k", .002), b.get("col", (1, .88, .66)), b.get("far", 40.))
+    return im
+def fly(im, D, cam, fx, t):
+    """입김과 눈보라 (24fps로 움직이는 것)"""
+    for b in fx.get("breath", []):
+        x, y, d = proj(cam, b["p"])
+        if d > .05: im = breath(im, t, b["puffs"], x, y, b.get("size", .30)/d*cam["lens"]/36*W, tuple(b.get("dr", (.5, -.35))), tuple(b.get("col", (.05, .055, .062))), b.get("k", .35))
+    if "snow" in fx: im = blizzard(im, D if D.shape == (H, W) else cv2.resize(D, (W, H), interpolation=cv2.INTER_NEAREST), cam, t, **{k: (tuple(v) if isinstance(v, list) and k != "lights" else v) for k, v in fx["snow"].items()})
+    return im
+def effects(im, D, cam, fx, t): return fly(air(im, D, cam, fx), D, cam, fx, t)
 def writer(path, crf=12): return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf), "-pix_fmt", "yuv420p", path], stdin=subprocess.PIPE)

@@ -1,5 +1,4 @@
 import sys; sys.path.insert(0, ".")
-from world import *
-for pr in (range(1, 41), range(1, 5)):
-    F = Field(pr); ys = np.arange(.6, 1.4, .08); X, Y = np.meshgrid([.17], ys); print(np.round(F.h(X, Y)[:, 0], 3))
-    for r, a in ((.0065, (-1.1, 1.1, .20, 3.2)), (.0035, (-.55, .75, .35, 1.75))): xs = np.arange(a[0], a[1], r); ys_ = np.arange(a[2], a[3], r); X, Y = np.meshgrid(xs, ys_); Z = F.h(X, Y); d = F.Z0-Z; print(r, "pair", d[(np.abs(X-.17) < .03) & (np.abs(Y-1.05) < .1)].mean().round(3), "p1", d[(np.abs(X-.17) < .03) & (np.abs(Y-2.3) < .1)].mean().round(3) if a[3] > 2.4 else "")
+from shots3 import *; import look
+reset(); world((.05, .07, .10)); T = Thing(.45, 1.); plane("g", (0, 0, 0), 20, 20, mat("g", (.5, .52, .56), .9)); ft, hp_, _ = __import__('thing').walk(.12); T.pose((0, 0, 0), 0, feet=ft, hip=hp_, lean=9, arms=((5, 3, 4), (4, 12, 14)), wind=(-.55, .25, .7)); light("AREA", (3, 3, 4), 160, (.6, .8, 1.), 1., (0, 0, 1.4)); light("AREA", (-3, -3, 3), 60, (1, .8, .6), 1., (0, 0, 1.4))
+for i, (a, l) in enumerate((((.6, 5.2, 1.7), 40), ((3.6, 3.6, 1.7), 40), ((-1.2, -5, 1.7), 40))): camera(a, (0, 0, 1.55), lens=l); f = f"{SP}/b/dbg{i}"; render(f, 480, 16, h=560); look.show(f+".exr", f+".png", expo=1.3)

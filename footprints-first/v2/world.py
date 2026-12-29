@@ -58,10 +58,10 @@ class Field:
         if strip: patch(-wide, wide, ys[0], ys[1], strip, list(done))
         if far: patch(-30.4, 30.4, 0, 80, .2, list(done)); patch(-160, 160, -120, 240, 1.6, [(-30.4, 30.4, 0, 80, 1)], False)
         return s
-def snow_mat(close=False, tint=(.80, .835, .89), glint=1.):
+def snow_mat(close=False, tint=(.80, .835, .89), glint=1., hole=0.):
     def b(n, p):
         co = n.pos(); g = n.noise(900 if close else 220, 3, .75, co=co); vo = n("ShaderNodeTexVoronoi", {"Vector": co, "Scale": 620. if close else 170.}); r = n("ShaderNodeSeparateColor", {"Color": vo.outputs["Color"]}).outputs; sp = n.math("GREATER_THAN", r[0], 1-.012*glint)
-        n.set(p, "Roughness", n.math("SUBTRACT", .82, n.math("MULTIPLY", sp, .62))); dp = n("ShaderNodeAttribute", attribute_name="dep").outputs["Fac"]; n.set(p, "Base Color", n.mix(n.ramp(dp, [(.12, 0.), (1., .86)]), tint, (.115, .165, .235))); b1 = n.bump(n.math("ADD", n.math("MULTIPLY", g, .8), n.math("MULTIPLY", n.noise(90, 4, .7, co=co), 1.1)), .32 if close else .22, .006)
+        n.set(p, "Roughness", n.math("SUBTRACT", .82, n.math("MULTIPLY", sp, .62))); dp = n("ShaderNodeAttribute", attribute_name="dep").outputs["Fac"]; n.set(p, "Base Color", n.mix(n.ramp(dp, [(.03, 0.), (.40, .97)] if hole else [(.12, 0.), (1., .86)]), tint, tuple(a*(1-.86*hole) for a in (.115, .165, .235)))); b1 = n.bump(n.math("ADD", n.math("MULTIPLY", g, .8), n.math("MULTIPLY", n.noise(90, 4, .7, co=co), 1.1)), .32 if close else .22, .006)
         nv = n("ShaderNodeVectorMath", {"Vector": vo.outputs["Color"], 1: (-.5, -.5, -.2)}, operation="ADD").outputs[0]; nv = n("ShaderNodeVectorMath", {0: b1, 1: nv}, operation="ADD").outputs[0]; nv = n("ShaderNodeVectorMath", {0: nv}, operation="NORMALIZE").outputs[0]; mx = n("ShaderNodeMix", data_type="VECTOR"); n.set(mx, 0, sp); n.set(mx, 4, b1); n.set(mx, 5, nv); n.set(p, "Normal", mx.outputs[1])
     return mat("snow", tint, .8, spec=.45, sss=.35 if close else 0, sssr=(.8, .95, 1.2), ssss=.012, build=b)
 # ------------------------------------------------------------ 깃발

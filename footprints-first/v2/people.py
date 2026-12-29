@@ -12,13 +12,13 @@ def hair_mat(name="hair", col=(.012, .008, .006), rough=.32, rand=.25, coat=.0):
     m = bpy.data.materials.new(name); m.use_nodes = True; n = N(m); n.n.clear(); b = n("ShaderNodeBsdfHairPrincipled", parametrization="COLOR"); n.set(b, "Color", col); n.set(b, "Roughness", rough); n.set(b, "Radial Roughness", .45); n.set(b, "Random Color", rand) if "Random Color" in b.inputs else None; o = n("ShaderNodeOutputMaterial"); n.l.new(b.outputs[0], o.inputs[0]); return m
 def comb(B, n=26000, seed=1, hood=False, loose=70):
     """두피에서 자라 뒤통수의 묶음으로 빗어 넘긴 머리카락"""
-    rng = np.random.default_rng(seed); v, f, *_ = B.part(); e = (B.at("eye.L")+B.at("eye.R"))/2; c = e+V(0, .098, .032); hd = v[:, 2] > B.at("neck02")[2]; fk = hd[f].all(1); tri = np.concatenate([f[fk][:, [0, 1, 2]], f[fk][:, [0, 2, 3]]]); bvh = BVHTree.FromPolygons(v.tolist(), tri.tolist())
+    rng = np.random.default_rng(seed); v, f, *_ = B.part(); e = (B.at("eye.L")+B.at("eye.R"))/2; sk = v[(np.abs(v[:, 2]-e[2]-.01) < .03) & (np.abs(v[:, 0]) < .03)][:, 1].max(); hk = (sk-e[1])/.182; c = e+V(0, .098, .032)*hk; hd = v[:, 2] > B.at("neck02")[2]; fk = hd[f].all(1); tri = np.concatenate([f[fk][:, [0, 1, 2]], f[fk][:, [0, 2, 3]]]); bvh = BVHTree.FromPolygons(v.tolist(), tri.tolist())
     A = np.cross(v[tri[:, 1]]-v[tri[:, 0]], v[tri[:, 2]]-v[tri[:, 0]]); a = np.linalg.norm(A, axis=1); G = 5200; t = rng.choice(len(tri), 60000, p=a/a.sum()); u = rng.random((60000, 2)); fl = u.sum(1) > 1; u[fl] = 1-u[fl]; p = v[tri[t, 0]]+(v[tri[t, 1]]-v[tri[t, 0]])*u[:, :1]+(v[tri[t, 2]]-v[tri[t, 0]])*u[:, 1:]
-    d = p-c; az = np.degrees(np.abs(np.arctan2(d[:, 0], -d[:, 1]))); el = np.degrees(np.arctan2(d[:, 2], np.hypot(d[:, 0], d[:, 1]))); line = np.interp(az, [0, 25, 45, 62, 74, 88, 100, 125, 180], [21, 21, 18, 9, -4, -15, -6, -26, -40])+rng.normal(0, 1.6, len(p)); out = np.linalg.norm(d, axis=1) > .05
-    p = p[(el > line) & out][:G]; bp = c+V(0, .108, -.030); K = 34; P = np.zeros((len(p), K, 3)); lift0 = rng.uniform(.001, .009, len(p)); P[:, 0] = p; q = p.copy(); L = np.linalg.norm(bp-p, axis=1)*1.22; st = L/(K-1)
+    d = p-c; az = np.degrees(np.abs(np.arctan2(d[:, 0], -d[:, 1]))); el = np.degrees(np.arctan2(d[:, 2], np.hypot(d[:, 0], d[:, 1]))); line = np.interp(az, [0, 25, 45, 62, 74, 88, 100, 125, 180], [21, 21, 18, 6, -11, -26, -17, -36, -48])+rng.normal(0, 1.6, len(p)); out = np.linalg.norm(d, axis=1) > .05
+    p = p[(el > line) & out][:G]; bp = c+V(0, .106, -.034)*hk; K = 34; P = np.zeros((len(p), K, 3)); lift0 = rng.uniform(.001, .008, len(p)); P[:, 0] = p; q = p.copy(); L = np.linalg.norm(bp-p, axis=1)*1.22; st = L/(K-1)
     for k in range(1, K):
         g = bp-q; dist = np.linalg.norm(g, axis=1, keepdims=True); g /= dist+1e-6; up = (q-c)/np.linalg.norm(q-c, axis=1, keepdims=True); tn = g-(g*up).sum(1, keepdims=True)*up*(dist > .05); tn /= np.linalg.norm(tn, axis=1, keepdims=True)+1e-9; q = q+tn*np.minimum(st, dist[:, 0]*.9)[:, None]
-        r_ = q-c; ra = np.linalg.norm(r_, axis=1); r_ /= ra[:, None]; lf = .0015+lift0*(1-.4*k/K)+.009*math.sin(math.pi*min(1, k/K*1.1))
+        r_ = q-c; ra = np.linalg.norm(r_, axis=1); r_ /= ra[:, None]; lf = .0015+lift0*(1-.4*k/K)+.007*math.sin(math.pi*min(1, k/K*1.1))
         for i in range(len(q)):
             if dist[i, 0] < .04: continue
             h = bvh.ray_cast(c.tolist(), r_[i].tolist())[0]
@@ -26,14 +26,15 @@ def comb(B, n=26000, seed=1, hood=False, loose=70):
         P[:, k] = q
     m = max(1, n//len(p)); ch = np.repeat(P, m, 0); off = rng.normal(0, .0021, (len(ch), 1, 3))*np.linspace(1, .8, K)[None, :, None]; wob = rng.normal(0, .0009, (len(ch), 1, 3))*np.sin(np.linspace(0, 9, K)+rng.uniform(0, 6, (len(ch), 1)))[..., None]; ch = ch+off+wob; ch[:, 0] = np.repeat(P[:, 0], m, 0)+off[:, 0]*.9; al = [ch]
     if hood:                                                                   # 모자 속: 이마 쪽 머리만
-        fr = ch[:, 0, 1] < c[1]-.02; q = ch[fr][:, :13]; t_ = np.linspace(0, 12, K); i0 = np.minimum(t_.astype(int), 11); w = (t_-i0)[None, :, None]; return q[:, i0]*(1-w)+q[:, i0+1]*w, c
+        fr = ch[:, 0, 1] < c[1]-.02; q = ch[fr][:, :13]; t_ = np.linspace(0, 12, K); i0 = np.minimum(t_.astype(int), 11); w = (t_-i0)[None, :, None]; al = [q[:, i0]*(1-w)+q[:, i0+1]*w]; loose = 170; bun = False
+    else: bun = True
     # 묶은 머리(번)
-    nb = 5200; ph = rng.uniform(0, 2*np.pi, nb); rr = rng.uniform(.4, 1, nb)**.6; th = rng.uniform(0, 2*np.pi, nb); s_ = np.linspace(0, 2.6, K); bc = bp+V(0, .012, -.004); X = []
+    nb = 5200 if bun else 8; ph = rng.uniform(0, 2*np.pi, nb); rr = rng.uniform(.4, 1, nb)**.6; th = rng.uniform(0, 2*np.pi, nb); s_ = np.linspace(0, 2.6, K); bc = bp+V(0, .012, -.004); X = []
     R1 = .021; R2 = .019*rr; ang = ph[:, None]+s_[None]*1.6; tw = th[:, None]+s_[None]*1.1; cx = np.cos(ang)*(R1+R2[:, None]*np.cos(tw)); cz = np.sin(ang)*(R1+R2[:, None]*np.cos(tw))*1.05; cy = R2[:, None]*np.sin(tw)*1.15; al.append(np.stack([cx, cy, cz], -1)+bc)
     # 흘러내린 잔머리
-    sd = rng.choice([-1, 1], loose); az_ = np.radians(rng.uniform(40, 80, loose)); st_ = np.stack([np.sin(az_)*sd*.078, -np.cos(az_)*.098, rng.uniform(.03, .062, loose)], 1)+c; ln = rng.uniform(.09, .21, loose); s1 = np.linspace(0, 1, K); pts = st_[:, None]+np.stack([sd[:, None]*(.016*np.sin(s1*2.3)[None]+rng.normal(0, .006, (loose, 1))*s1[None]), -.016*np.sin(s1*3)[None]+rng.normal(-.004, .012, (loose, 1))*s1[None], -ln[:, None]*s1[None]**1.05+.012*np.sin(s1*3.1)[None]], -1)+rng.normal(0, .0016, (loose, 1, 3))*np.sin(s1*11)[None, :, None]; al.append(pts)
+    sd = rng.choice([-1, 1], loose, p=(.36, .64) if hood else (.5, .5)); az_ = np.radians(rng.uniform(40, 80, loose) if not hood else np.where(rng.random(loose) < .75, rng.normal(58, 7, loose), rng.uniform(25, 75, loose))); st_ = np.stack([np.sin(az_)*sd*.078, -np.cos(az_)*.098, rng.uniform(.03, .062, loose)], 1)*[1.02, hk, hk]+c; ln = rng.uniform(.09, .21, loose) if not hood else rng.uniform(.10, .19, loose); s1 = np.linspace(0, 1, K); pts = st_[:, None]+np.stack([sd[:, None]*(.016*np.sin(s1*2.3)[None]+rng.normal(0, .006, (loose, 1))*s1[None]), -.016*np.sin(s1*3)[None]+rng.normal(-.004, .012, (loose, 1))*s1[None], -ln[:, None]*s1[None]**1.05+.012*np.sin(s1*3.1)[None]], -1)+rng.normal(0, .0016, (loose, 1, 3))*np.sin(s1*11)[None, :, None]; al.append(pts)
     # 잔털
-    nf = 900; b = ch[rng.integers(0, len(ch), nf)].copy(); r_ = b-c; r_ /= np.linalg.norm(r_, axis=2, keepdims=True); b += r_*(rng.uniform(.002, .016, (nf, 1, 1))*np.sin(np.linspace(0, 1, K)*rng.uniform(1, 5, (nf, 1)))[..., None]); al.append(b)
+    nf = 900; b = (ch if bun else al[0])[rng.integers(0, len(ch if bun else al[0]), nf)].copy(); r_ = b-c; r_ /= np.linalg.norm(r_, axis=2, keepdims=True); b += r_*(rng.uniform(.002, .016, (nf, 1, 1))*np.sin(np.linspace(0, 1, K)*rng.uniform(1, 5, (nf, 1)))[..., None]); al.append(b)
     return np.concatenate(al), c
 def tex(name, path, rough=.5, cut=True, mul=(1, 1, 1), sheen=0, spec=.5, bump=0, aniso=0, hs=None, nrm=None, deblue=False):
     def b(n, p):
@@ -51,11 +52,15 @@ def skin_mat(tone=(.86, .64, .52), t="young_lightskinned_female_diffuse3", cold=
         t_ = n.img(f"{D}/skins/textures/{t}.png", n.uv()); c = n("ShaderNodeHueSaturation", {"Color": t_.outputs[0], "Saturation": .82, "Value": .95}).outputs[0]; c = n.mix(.55, c, tone, "MULTIPLY"); n.set(p, "Base Color", c)
         g = n.noise(700, 3, .6, co=n.obj()); g2 = n("ShaderNodeTexVoronoi", {"Vector": n.obj(), "Scale": 900.}).outputs[0]; h = n.math("ADD", n.math("MULTIPLY", t_.outputs[0], 1.5), n.math("ADD", n.math("MULTIPLY", g, .3), n.math("MULTIPLY", g2, .35))); n.set(p, "Normal", n.bump(h, .28, .0016)); n.set(p, "Roughness", n.math("ADD", .40, n.math("MULTIPLY", g, .16)))
     return mat(name, sss=.3, sssr=(1, .35, .18), ssss=.011, build=b)
-def knit(name, col, scale=240, rough=.95):
-    """굵은 뜨개 무늬: uv 대신 물체 좌표로 감은 골"""
+def knit(name, col, scale=240, rough=.95, bands=(), bcol=(.62, .52, .38)):
+    """굵은 뜨개 무늬. bands: 목도리 끝의 미색 줄 두 개 (uv.x 구간) - 이 목도리를 알아보게 하는 표시"""
     def b(n, p):
         co = n.uv(); w = n("ShaderNodeTexWave", {"Vector": n.map(co, (scale, scale*.15, 1)), "Scale": 1., "Distortion": 1.2, "Detail": 2.}, wave_type="BANDS", bands_direction="X").outputs[1]; w2 = n("ShaderNodeTexWave", {"Vector": n.map(co, (1, scale*2.2, 1)), "Scale": 1., "Distortion": 2.}, wave_type="BANDS", bands_direction="Y").outputs[1]; z = n.noise(500, 3, .7, co=n.obj()); h = n.math("ADD", n.math("MULTIPLY", w, w2), n.math("MULTIPLY", z, .5))
-        n.set(p, "Base Color", n.mix(h, tuple(c*.45 for c in col), col)); n.set(p, "Normal", n.bump(h, .8, .004))
+        c = n.mix(h, tuple(c*.45 for c in col), col)
+        if bands:
+            u = n.math("ADD", n("ShaderNodeSeparateXYZ", {0: co}).outputs[0], n.math("MULTIPLY", n.math("SUBTRACT", w2, .5), .0012))
+            for a, q in bands: c = n.mix(n.math("MULTIPLY", n.math("GREATER_THAN", u, a), n.math("LESS_THAN", u, q)), c, n.mix(h, tuple(x*.45 for x in bcol), bcol))
+        n.set(p, "Base Color", c); n.set(p, "Normal", n.bump(h, .8, .004))
     return mat(name, col, rough, sheen=.35, spec=.2, build=b)
 class Person:
     """parts: dict(이름 -> (정지 정점, 가중치, 오브젝트)). pose() 후 update()"""
@@ -68,6 +73,7 @@ class Person:
         keep = np.ones(len(u), bool)
         if outfit: keep = (hd > .02) | (v[:, 2] > B.at("neck01")[2]-.05) | (hn > .5)
         if gloves: keep &= hn < .5
+        if hide_head: keep &= v[:, 2] < B.at("neck01")[2]+.01
         fk = keep[f].all(1); s.skin = skin or skin_mat(); add("body", v, f[fk], uv, fuv[fk], W, s.skin, 1)
         if not hide_head:
             a = B.fit("eyes/high-poly", "high-poly"); add("eyes", *a[:5], tex("eye", f"{D}/eyes/materials/{eye}.png", .04, True, (.75, .72, .70), spec=.6), 1)
@@ -78,6 +84,7 @@ class Person:
                 p = glob.glob(f"{D}/hair/{hair}/*diffuse*.png")[0]; add("hair", *B.fit(f"hair/{hair}", hair)[:5], tex("hair", p, .38, True, hairmul, spec=.45, bump=.5, aniso=.6, hs=(.55, .8)))
         if outfit: getattr(s, "wear_"+outfit)()
         if scarf is not None: s.scarf(scarf)
+        if scarf is not None and outfit == "hood": s.backtail(scarf)
     def update(s):
         for nm, (v, W, o) in s.parts.items(): o.data.vertices.foreach_set("co", s.B.skin(v, W).astype(np.float32).ravel()); o.data.update()
         for nm, (b, o) in s.rigid.items(): i = s.B.ix[b]; m = np.eye(4); m[:3, :3] = s.B.M[i]; m[:3, 3] = s.B.t[i]; o.matrix_basis = Matrix(m.tolist())
@@ -115,11 +122,14 @@ class Person:
     def hood(s, col=(.045, .052, .046)):
         """모자를 쓴 모습: 얼굴 앞이 트인 껍질 + 털 테두리"""
         e = (s.B.at("eye.L")+s.B.at("eye.R"))/2; c = e+V(0, .092, .015); n = 72; T = np.linspace(0, 1, 26); u = np.linspace(0, 2*np.pi, n, endpoint=False); Vv = []
+        sn = np.sin(u); wt = .5+.5*np.tanh(sn*2.2)
         for t in T:
-            y = c[1]-.118+t*.262; r = 1-.86*max(0, (t-.42)/.58)**2.6; rx = .118*r+.012*math.sin(t*3); rz = .152*r+.010; dz = -.02*(1-t)+.01*t; low = np.clip(-np.sin(u), 0, 1); fold = .0035*np.sin(u*5+t*9)+.003*np.sin(u*9-t*14); x = np.cos(u)*(rx+fold+.018*low*(1-t)); z = np.sin(u)*(rz+fold+.035*low*(1-abs(t-.45)))+dz; Vv.append(np.stack([x+c[0], np.full(n, y)+.03*np.sin(u)*(1-t)*-1, z+c[2]], 1))
+            y = c[1]-.118+t*.262; rt = 1-.88*max(0, (t-.64)/.36)**2.1; rb = 1-.86*max(0, (t-.42)/.58)**2.4; r = rb*(1-wt)+rt*wt; rx = .118*r+.012*math.sin(t*3); rz = .152*r+.010; dz = -.02*(1-t)+.01*t+.018*wt*max(0, t-.35); low = np.clip(-sn, 0, 1); g = max(0, t-.4); fold = .0035*np.sin(u*5+t*9)+.003*np.sin(u*9-t*14)+(.0075*np.sin(t*34+1.2*np.cos(u*2))+.004*np.sin(t*61+u*3))*low**.7*min(1, g*4)+.0045*np.sin(t*23+u*4)*g; x = np.cos(u)*(rx+fold+.018*low*(1-t)+.030*low*g); z = sn*(rz+fold+.035*low*(1-abs(t-.45))+.022*low*g)+dz; Vv.append(np.stack([x+c[0], np.full(n, y)+.03*sn*(1-t)*-1+.020*low*g, z+c[2]], 1))
         for q in (.5, .02): Vv.append(Vv[-1]*q+Vv[-1].mean(0)*(1-q)+V(0, .004, 0))
         T = np.append(T, [1.02, 1.03]); v = np.concatenate(Vv); i = np.arange(len(T)*n).reshape(-1, n); j = np.roll(i, -1, 1); f = np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4); uv = np.stack([np.repeat(T, n)*.3, np.tile(np.linspace(0, .6, n), len(T))], 1)
-        def b(nn, p): g = nn.noise(300, 4, .65, co=nn.obj()); w = nn.noise(26, 3, .55, .6, co=nn.obj()); nn.set(p, "Normal", nn.bump(nn.math("ADD", nn.math("MULTIPLY", w, 3.), nn.math("MULTIPLY", g, .3)), .45, .012))
+        def b(nn, p):
+            g = nn.noise(300, 4, .65, co=nn.obj()); w = nn.noise(26, 3, .55, .6, co=nn.obj()); xx = nn.math("ABSOLUTE", nn("ShaderNodeSeparateXYZ", {0: nn.obj()}).outputs[0]); sm_ = nn.math("MINIMUM", nn.math("ABSOLUTE", nn.math("SUBTRACT", xx, .052)), 1.); se = nn.math("SUBTRACT", 1., nn.math("DIVIDE", sm_, .0032), clamp=True); st = nn.math("MULTIPLY", nn.math("SUBTRACT", 1., nn.math("DIVIDE", nn.math("ABSOLUTE", nn.math("SUBTRACT", sm_, .0065)), .0011), clamp=True), nn.math("GREATER_THAN", nn("ShaderNodeTexWave", {"Vector": nn.obj(), "Scale": 62.}, bands_direction="Z").outputs[1], .45))
+            hh = nn.math("ADD", nn.math("ADD", nn.math("MULTIPLY", w, 3.), nn.math("MULTIPLY", g, .3)), nn.math("ADD", nn.math("MULTIPLY", se, -1.6), nn.math("MULTIPLY", st, -.5))); nn.set(p, "Normal", nn.bump(hh, .55, .012)); wr = nn.ramp(nn.noise(9, 5, .7, co=nn.obj()), [(.42, 0.), (.70, 1.)]); nn.set(p, "Base Color", nn.mix(nn.math("MAXIMUM", se, nn.math("MULTIPLY", st, .8)), nn.mix(nn.math("MULTIPLY", wr, .55), col, tuple(a*1.9 for a in col)), tuple(a*.35 for a in col)))
         o = mesh("hood", v, f, mat("hoodm", col, .75, sheen=.1, spec=.3, build=b), uv=uv, fuv=f, sub=1, parent=s.root); so = o.modifiers.new("t", "SOLIDIFY"); so.thickness = .012; s.rigid["hood"] = ("head", o)
         rng = np.random.default_rng(3); m = 9000; a = rng.uniform(0, 2*np.pi, m); R = Vv[0]; q = np.stack([np.interp(a, np.append(u, 2*np.pi), np.append(R[:, k], R[0, k])) for k in range(3)], 1); rd = q-c; rd[:, 1] = 0; rd /= np.linalg.norm(rd, axis=1, keepdims=True); K = 7; s_ = np.linspace(0, 1, K); ln = rng.uniform(.018, .042, m); dr = rd*rng.uniform(.35, 1.1, (m, 1))+V(0, -1, 0)*rng.uniform(.2, 1, (m, 1))+rng.normal(0, .28, (m, 3)); P = q[:, None]+rng.normal(0, .005, (m, 1, 3))+dr[:, None]*(ln[:, None]*s_)[..., None]+V(0, 0, -1)*(ln[:, None]*s_**2*.35)[..., None]
         s.rigid["fur"] = ("head", strands("fur", P, .00011*np.linspace(1, .3, K)[None], hair_mat("furm", (.16, .12, .085), .4, .5), s.root))
@@ -135,7 +145,17 @@ class Person:
         k = 40; q = np.linspace(0, 1, k); m2 = 15; x = np.linspace(-1, 1, m2); st = P[-1]; ex = np.array([.055, -.03, -.02]); Vv = []
         ch = B.at("spine01"); fr = ch[1]-.135
         for i, a_ in enumerate(q): cc = np.array([.052+.012*np.sin(a_*4), lerp(P[-1][1]-.03, fr-.012-.02*np.sin(a_*3), min(1, a_*4)), c[2]-.03-a_*.36]); wd = .046+.006*np.sin(a_*7); Vv.append(np.stack([cc[0]+x*wd, cc[1]-.007*np.cos(x*6+a_*5)-.006*np.sin(x*2.5+a_*9), np.full(m2, cc[2])+.004*np.sin(x*3)], 1))
-        v = np.concatenate(Vv); i = np.arange(k*m2).reshape(k, m2); f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); uv = np.stack([np.repeat(q, m2)*.2, np.tile(np.linspace(0, .12, m2), k)], 1); W = np.zeros((len(v), len(B.names)), np.float32); W[:, B.ix["spine01"]] = 1; o = s.add("scarfend", v, f, uv, f, W, m, 1); so = o.modifiers.new("t", "SOLIDIFY"); so.thickness = .009
+        v = np.concatenate(Vv); i = np.arange(k*m2).reshape(k, m2); f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); uv = np.stack([np.repeat(q, m2)*.2, np.tile(np.linspace(0, .12, m2), k)], 1); W = np.zeros((len(v), len(B.names)), np.float32); W[:, B.ix["spine01"]] = 1; o = s.add("scarfend", v, f, uv, f, W, knit("scarfE"+str(col[0]), col, 420, bands=[(q_*.2, (q_+.062)*.2) for q_ in (.74, .87)]), 1); so = o.modifiers.new("t", "SOLIDIFY"); so.thickness = .009
+    def backtail(s, col=(.42, .018, .014), L=.46):
+        """목도리 한쪽 끝을 왼 어깨 너머 등 뒤로 넘김 (외투 표면을 따라감)"""
+        B = s.B; v, W, o = s.parts["suit"]; f = [list(q.vertices) for q in o.data.polygons]; bvh = BVHTree.FromPolygons(v.tolist(), f); nk = B.at("neck01"); sp = B.at("spine01"); k, w = 64, 17; q = np.linspace(0, 1, k); x = np.linspace(-1, 1, w); a = np.array([[.052, -.150, nk[2]-.030], [.105, -.085, nk[2]+.055], [.115, .02, nk[2]+.075], [.100, .12, nk[2]+.02], [.085, .22, nk[2]-.10], [.080, .24, nk[2]-.10-L*.5], [.092, .24, nk[2]-.10-L]]); t = np.linspace(0, 1, len(a)); P = np.stack([np.interp(q, t, a[:, i]) for i in range(3)], 1)
+        from scipy.ndimage import gaussian_filter1d; P = gaussian_filter1d(P, 3, axis=0, mode="nearest"); ax = np.array([0, sp[1]]); X = np.zeros((k, w, 3))
+        dv = np.array([[0, -1, 0], [.15, -.7, .7], [.2, .1, 1], [.1, .7, .7], [0, 1, .15], [0, 1, 0], [0, 1, 0]], float); DV = np.stack([np.interp(q, t, dv[:, i]) for i in range(3)], 1); DV /= np.linalg.norm(DV, axis=1, keepdims=True)
+        for i in range(k):
+            wd = .050+.005*math.sin(i*.2); lat = np.cross(np.gradient(P, axis=0)[i], DV[i]); lat /= np.linalg.norm(lat); lat *= np.sign(lat[0]+1e-9)
+            for j in range(w): r = P[i]+lat*x[j]*wd; h = bvh.ray_cast((r+DV[i]*.22).tolist(), (-DV[i]).tolist())[0]; X[i, j] = np.array(h)+DV[i]*.013 if h is not None and np.linalg.norm(np.array(h)-r) < .2 else r
+        X = gaussian_filter1d(gaussian_filter1d(X, 2.2, axis=0, mode="nearest"), 1.2, axis=1, mode="nearest"); n_ = np.cross(np.gradient(X, axis=0), np.gradient(X, axis=1)); n_ /= np.linalg.norm(n_, axis=2, keepdims=True)+1e-9; n_ *= np.sign((n_*(X-np.array([0, ax[1], sp[2]-.1]))).sum(2, keepdims=True)); X = X+n_*(.006+.004*np.sin(x[None]*4+q[:, None]*9)+.003*np.sin(q[:, None]*31))[..., None]; i = np.arange(k*w).reshape(k, w); f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); uv = np.stack([np.repeat(q, w)*.3, np.tile(np.linspace(0, .12, w), k)], 1); W2 = np.zeros((k*w, len(B.names)), np.float32); W2[:, B.ix["spine01"]] = 1; o = s.add("scarfback", X.reshape(-1, 3), f, uv, f, W2, knit("scarfB"+str(col[0]), col, 420, bands=[(q_*.3, (q_+.026)*.3) for q_ in (.885, .94)]), 1); so = o.modifiers.new("t", "SOLIDIFY"); so.thickness = .010; so.offset = 0
+        rng = np.random.default_rng(5); m = 46; fx = np.linspace(0, w-1, m); e0 = np.stack([np.interp(fx, np.arange(w), X[-1, :, c_]) for c_ in range(3)], 1); K = 6; s_ = np.linspace(0, 1, K); FP = e0[:, None]+np.stack([rng.normal(0, .004, (m, 1))*s_[None], np.zeros((m, K))+.004*s_[None], -(.045+rng.normal(0, .006, (m, 1)))*s_[None]], -1); s.rigid["fringe"] = ("spine01", strands("fringe", FP, .0013*np.ones(K)[None], knit("fr"+str(col[0]), col, 420), s.root))
     def drape(s, part="suit", mats=(0,), frames=24, shrink=-.07, mass=.35, tens=14, bend=2.5, pin=None, gravity=1., keep=0):
         """현재 포즈에서 천 시뮬레이션으로 주름을 만들고, 결과를 정지 자세로 되돌려 저장(이후 포즈에도 주름이 따라감)"""
         S = scene(); v, W, o = s.parts[part]; me = o.data; mi = np.zeros(len(me.polygons), np.int32); me.polygons.foreach_get("material_index", mi); P = s.B.skin(v, W); F = [list(p.vertices) for p, m in zip(me.polygons, mi) if m in mats]; u = np.unique(np.concatenate(F)); ix = -np.ones(len(v), int); ix[u] = np.arange(len(u)); F = [[int(ix[a]) for a in q] for q in F]

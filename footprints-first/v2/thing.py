@@ -111,31 +111,50 @@ class Thing:
         hd = s.hd = obj("head", None, parent=s.root); hd.rotation_mode = "QUATERNION"; bk = mat("hb", (.012, .012, .013), .55, .5, build=lambda n, p: (n.set(p, "Normal", n.bump(n.noise(60, 5, .7, co=n.obj()), .4, .004)), n.set(p, "Base Color", n.mix(n.math("MULTIPLY", n.ramp(n.noise(46, 6, .8, co=n.obj()), [(.52, 0.), (.70, .7)]), frost), (.013, .012, .013), (.5, .56, .64))))); R = .215   # 원반 축 = +Y(앞)
         q = (math.radians(-90), 0, 0); lathe("disc", [(.0001, -.075), (R*.45, -.072), (R*.80, -.050), (R*.98, -.012), (R, .010), (R*1.0, .030), (R*.94, .034), (R*.90, .026)], bk, (0, 0, .0), rot=q, n=80, parent=hd); lathe("bolt", [(.0001, -.09), (.03, -.088), (.034, -.07)], bk, (0, 0, 0), rot=q, n=20, parent=hd)
         s.lm = m2 = bpy.data.materials.new("lens"); m2.use_nodes = True; n = N(m2); b = n.n.get("Principled BSDF"); co = n.obj(); rr = n("ShaderNodeVectorMath", {0: n.map(co, (1, 1, 0))}, operation="LENGTH").outputs[1]; rg = n("ShaderNodeTexWave", {"Vector": co, "Scale": 26.}, wave_type="RINGS", rings_direction="Z").outputs[1]; n.set(b, "Base Color", (.9, .85, .75)); n.set(b, "Roughness", .12); n.set(b, "Normal", n.bump(rg, .8, .01)); fall = n.ramp(rr, [(0., 1.), (.06, .85), (.14, .42), (.20, .22)]); n.set(b, "Emission Color", lampcol); e = n.math("MULTIPLY", fall, n.math("ADD", .72, n.math("MULTIPLY", rg, .5))); s.ln = n.math("MULTIPLY", e, 1.); n.set(b, "Emission Strength", s.ln); s.nn = n; lathe("lens", [(.0001, .050), (R*.3, .048), (R*.6, .041), (R*.90, .027)], m2, rot=q, n=72, parent=hd); s.lcol = lampcol
-        s.sp = light("SPOT", (0, .06, 0), 1, lampcol, .10, spot_size=math.radians(120), spot_blend=.8); s.sp.parent = hd; s.sp.rotation_euler = (math.radians(90), 0, 0); s.gl = light("POINT", (0, .16, 0), 1, lampcol, .08); s.gl.parent = hd
+        s.sp = light("SPOT", (0, .17, 0), 1, lampcol, .09, spot_size=math.radians(120), spot_blend=.8); s.sp.parent = hd; s.sp.rotation_euler = (math.radians(90), 0, 0); s.gl = light("POINT", (0, .16, 0), 1, lampcol, .08); s.gl.parent = hd
         if scarf: s._scarf()
         s.lamp(lamp); s.pose()
-    def lamp(s, k, spot=26.): s.ln.node.inputs[1].default_value = 7.*k+.0001; s.sp.data.energy = spot*k; s.gl.data.energy = 2.2*k; s.sp.hide_render = s.gl.hide_render = k <= 0
+    def lamp(s, k, spot=26.): s.ln.node.inputs[1].default_value = 7.*k+.0001; s.sp.data.energy = spot*k; s.gl.data.energy = 2.2*k; s.sp.hide_render = s.gl.hide_render = bool(k <= 0)
     def _scarf(s):
         import people; n = 24; T = np.linspace(0, 1, 70); a = T*2*np.pi*1.55-.4; P = np.stack([np.sin(a)*(.092+.01*np.sin(a*2)), .0+np.cos(a)*(.092+.008*np.sin(a*3)), .905+.05*T+.014*np.sin(a+.6)], 1); u = np.linspace(0, 2*np.pi, n, endpoint=False); Vv = [p+(d := p*[1, 1, 0]/np.linalg.norm(p[:2]))[None]*((.013+.004*np.sin(u*3+i*.2))*np.cos(u))[:, None]+V(0, 0, 1)[None]*((.034+.004*np.sin(u*5-i*.13))*np.sin(u))[:, None] for i, p in enumerate(P)]; v = np.concatenate(Vv); i = np.arange(70*n).reshape(-1, n); j = np.roll(i, -1, 1); f = np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4); m = people.knit("oldscarf", (.17, .030, .024), 420, 1.); uv = np.stack([np.repeat(T, n)*.35, np.tile(np.linspace(0, .1, n), 70)], 1); s.o["scarf"] = mesh("sc", v, f, m, uv=uv, fuv=f, sub=1, parent=s.root)
-        for back in (0, 1): s._end(m, back)
+        me = people.knit("oldscarfE", (.17, .030, .024), 420, 1., bands=[(q_*.25, (q_+.040)*.25) for q_ in (.56, .64)], bcol=(.30, .26, .20))
+        for back in (0, 1): s._end(me, back)
     def _end(s, m, back):
-        k, w = 60, 21; q = np.linspace(0, 1, k); x = np.linspace(-1, 1, w); X = .07+.045*x[None]*(1-.15*q[:, None])+.012*np.sin(q*5)[:, None]; Y = .135+.055*np.minimum(1, q*3)[:, None]+.010*np.cos(x*5+q[:, None]*6)+.02*np.sin(q*4)[:, None]; Z = .915-q[:, None]*(.62-.12*back)+.0*x; X, Y = (X, Y) if not back else (-X*.8, -Y*.93); i = np.arange(k*w).reshape(k, w); f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1); rng = np.random.default_rng(4+back); e = 1-.22*rng.random(w-1)**.7; hol = rng.random((k-1, w-1)) < .012; keep = (q[1:, None] < e[None]) & ~hol; o = mesh("sce", np.stack([X+rng.normal(0, .0009, X.shape), Y, Z], -1).reshape(-1, 3), f[keep], m, uv=np.stack([np.repeat(q, w)*.25, np.tile(np.linspace(0, .12, w), k)], 1), fuv=f[keep], sub=1, parent=s.root); so = o.modifiers.new("t", "SOLIDIFY"); so.thickness = .008; s.o["scarfe%d" % back] = o
-    def pose(s, pos=(0, 0, 0), yaw=0., feet=None, hip=1.60, lean=0., side=0., arms=((4, 3, 6), (4, 3, 6)), head=(0, 0, 0), sway=0., hands=(0, 0), tyaw=0., handpos=None):
+        k, w = 60, 21; q = np.linspace(0, 1, k); x = np.linspace(-1, 1, w); X = .07+.045*x[None]*(1-.15*q[:, None])+.012*np.sin(q*5)[:, None]; Y = .135+.055*np.minimum(1, q*3)[:, None]+.010*np.cos(x*5+q[:, None]*6)+.02*np.sin(q*4)[:, None]; Z = .915-q[:, None]*(.62+.36*back)+.0*x; X, Y = (X, Y) if not back else (-X*.8, -Y*.93); i = np.arange(k*w).reshape(k, w); f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1); rng = np.random.default_rng(4+back); e = 1-.22*rng.random(w-1)**.7; hol = rng.random((k-1, w-1)) < .012; keep = (q[1:, None] < e[None]) & ~hol; o = mesh("sce", np.stack([X+rng.normal(0, .0009, X.shape), Y, Z], -1).reshape(-1, 3), f[keep], m, uv=np.stack([np.repeat(q, w)*.25, np.tile(np.linspace(0, .12, w), k)], 1), fuv=f[keep], sub=1, parent=s.root); so = o.modifiers.new("t", "SOLIDIFY"); so.thickness = .008; s.o["scarfe%d" % back] = o; me = o.data; vv = np.zeros(len(me.vertices)*3, np.float32); me.vertices.foreach_get("co", vv); vv = vv.reshape(-1, 3).astype(float); s.ends = getattr(s, "ends", {}); s.ends["scarfe%d" % back] = (vv, np.clip((vv[:, 2].max()-vv[:, 2])/np.ptp(vv[:, 2]), 0, 1))
+    def pose(s, pos=(0, 0, 0), yaw=0., feet=None, hip=1.60, lean=0., side=0., arms=((4, 3, 6), (4, 3, 6)), head=(0, 0, 0), sway=0., hands=(0, 0), tyaw=0., handpos=None, handrot=None, wind=None):
         """feet: ((x, y, 들림, 발끝각), (…)) 오른발/왼발, 몸 좌표. arms: (벌림, 앞으로, 팔꿈치). 모두 도"""
         from mathutils import Quaternion
         def st(k, M, t): o = s.o[k]; o.location = t; o.rotation_quaternion = Matrix(np.asarray(M).tolist()).to_quaternion()
         s.root.location = pos; s.root.rotation_euler = (0, 0, math.radians(yaw)); feet = feet or ((.15, 0, 0, 0), (-.15, 0, 0, 0)); H = V(0, 0, hip); T = rz(tyaw)@rx(-lean)@ry(side); st("torso", T, H)
-        if "cloth" in s.o: st("cloth", T, H); 
+        if "cloth" in s.o: st("cloth", T, H)
+        s._wind(wind, T)
         for k in ("scarf", "scarfe0", "scarfe1"):
             if k in s.o: s.o[k].rotation_mode = "QUATERNION"; st(k, T, H)
-        for (x, y, lf, a), sd, k in zip(feet, (1, -1), "RL"): F = rz(a)@rx(lf[1] if not np.isscalar(lf) else 0); z = lf[0] if not np.isscalar(lf) else lf; p = V(x, y, z); st("foot"+k, F, p); an = p+F@ANK; hp = H+T@V(sd*.10, 0, -.03); kn, an2 = ik(hp, an, TH_, SH, F@V(0, 1, .15)); st("thigh"+k, aim(hp, kn, F@V(0, 1, 0)), hp); st("shin"+k, aim(kn, an, F@V(0, 1, 0)), kn)
+        for (x, y, lf, a), sd, k in zip(feet, (1, -1), "RL"): F = rz(a)@rx(lf[1] if not np.isscalar(lf) else 0); z = lf[0] if not np.isscalar(lf) else lf; p = V(x, y, z); st("foot"+k, F, p); an = p+F@ANK; hp = H+T@V(sd*.10, 0, -.03); kn, an2 = ik(hp, an, TH_, SH, F@V(0, 1, .15)); st("thigh"+k, aim(hp, kn, F@V(0, 1, 0)), hp); st("shin"+k, aim(kn, an, F@V(0, 1, 0)), kn); legs = (*legs, (T.T@(hp-H), T.T@(kn-H))) if sd < 0 else ((T.T@(hp-H), T.T@(kn-H)),)
+        if "cloth" in s.o: s._drape(legs, wind, T)
         s.wr = {}
         for i, (sd, k) in enumerate(((1, "R"), (-1, "L"))):
             ab, fw, el = arms[i]; sh = H+T@V(sd*.23, -.03, .79); A = T@ry(-sd*ab)@rx(fw); 
             if handpos and handpos[i] is not None: e, w = ik(sh, np.asarray(handpos[i], float), UA, FA, T@V(sd*.6, -1, -.2)); A1 = aim(sh, e, T@V(0, 1, 0)); A2 = aim(e, w, T@V(0, 1, 0))
             else: e = sh+A@V(0, 0, -UA); A1 = A; A2 = A@rx(el); w = e+A2@V(0, 0, -FA)
-            st("ua"+k, A1, sh); st("fa"+k, A2, e); hr = hands[i]; st("hand"+k, A2@(rx(hr) if np.isscalar(hr) else np.asarray(hr))@rz(sd*70), w); s.wr[k] = w
+            st("ua"+k, A1, sh); st("fa"+k, A2, e); hr = hands[i]; st("hand"+k, (np.asarray(handrot[i]) if handrot and handrot[i] is not None else A2@(rx(hr) if np.isscalar(hr) else np.asarray(hr)))@rz(sd*70), w); s.wr[k] = w
         nk = H+T@V(0, .03, 1.02); yw, pt, rl = head; s.hd.location = nk+T@V(0, .02, .19); s.hd.rotation_quaternion = Matrix((T@rz(yw)@rx(-pt)@ry(rl)).tolist()).to_quaternion(); return s
+    def _drape(s, legs, wind, T):
+        """허벅지와 무릎이 천 앞뒤를 밀고, 무릎 아래로는 곧게 늘어짐. wind: (세기 x, y, 시각)"""
+        from scipy.ndimage import gaussian_filter
+        nt, na = 150, 260; v = s.cv.reshape(nt, na, 3).copy()
+        if wind is not None: wx, wy, t = wind; x, y, z = v[..., 0], v[..., 1], v[..., 2]; q = np.clip((.45-z)/1.1, 0, 1)[..., None]; W = T.T@np.array([wx, wy, 0.]); L = np.hypot(wx, wy); fl = np.sin(z*7+t*9.5+np.arctan2(y, x)*2)*.35+np.sin(z*13+t*15+x*8)*.18; v = v+q**1.5*(W[None, None]*(1+fl[..., None])*.34+np.array([0, 0, 1.])*(L*.16)*q)
+        x, y, z = v[..., 0], v[..., 1], v[..., 2]; F_ = np.zeros((nt, na)); B_ = np.zeros((nt, na)); front = y > -.012
+        for a, b in legs:
+            u = np.clip((a[2]-z)/max(1e-3, a[2]-b[2]), 0, 1); ax = a[0]+(b[0]-a[0])*u; ay = a[1]+(b[1]-a[1])*u; w = np.sqrt(np.clip(1-((x-ax)/.13)**2, 0, 1)); on = np.clip((a[2]+.08-z)/.10, 0, 1)*w; F_ = np.maximum(F_, np.where(front, (ay+.088-y)*on, 0)); B_ = np.maximum(B_, np.where(~front, (y-ay+.088)*on, 0))
+        g = lambda q: np.maximum(gaussian_filter(q, (7, 9), mode=("nearest", "wrap"))*1.12, q*.92); v[..., 1] = y+g(np.maximum(F_, 0))-g(np.maximum(B_, 0))
+        s.o["cloth"].data.vertices.foreach_set("co", v.reshape(-1, 3).astype(np.float32).ravel()); s.o["cloth"].data.update()
+    def _wind(s, wind, T):
+        for k in ("scarfe0", "scarfe1"):
+            if k not in s.o: continue
+            v0, q = s.ends[k]; v = v0
+            if wind is not None: wx, wy, t = wind; W = T.T@np.array([wx, wy, 0.]); L = np.linalg.norm(W)+1e-6; n_ = np.cross(W/L, [0, 0, 1.]); ln = v0[0, 2]-v0[:, 2]; a = np.clip(L*1.25, 0, 1.35)*np.clip(q*3, 0, 1)**.7; v = v0.copy(); v[:, 2] = v0[0, 2]-ln*np.cos(a); v = v+(W/L)[None]*(ln*np.sin(a))[:, None]+n_[None]*(.055*L*q*np.sin(q*8-t*13+(k == "scarfe1")))[:, None]+np.array([0, 0, 1.])[None]*(.05*L*q*np.sin(q*6-t*11))[:, None]
+            s.o[k].data.vertices.foreach_set("co", v.astype(np.float32).ravel()); s.o[k].data.update()
 def walk(ph, st=STRIDE, hip=1.52, lift=.16):
     """자기 시간으로 앞으로 걷는 한 걸음 주기 ph(0~1). 반환: 발 좌표(몸 기준), 골반 높이, 몸 이동량(주기당 2보)"""
     out = []
