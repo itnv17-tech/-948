@@ -1,6 +1,7 @@
 """음악·효과음 합성과 내레이션 믹스. python audio.py <tts폴더> <출력.wav>"""
 import sys, numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt, fftconvolve
+from scipy.ndimage import uniform_filter1d
 from shots import table, FPS, STRIDE
 SR = 44100; tb, NF = table(); D = NF/FPS; N = int(D*SR)+SR; rng = np.random.default_rng(1)
 T0 = {fn.__name__: f/FPS for fn, f, k, n in tb}; LEN = {fn.__name__: k/FPS for fn, f, k, n in tb}
@@ -134,7 +135,7 @@ for (a, ta), (b, tb_) in zip(o, o[1:]):
 x, _ = sf.read(f"{sys.argv[1]}/h5.wav"); y, _ = sf.read(f"{sys.argv[1]}/g2.wav"); z = np.concatenate([y[::-1], np.zeros(9000), x[::-1]]); z = np.tanh(filt(z, 500, 2300)*5)*.5; put(sfx, s["s12"]+.1, z[:int(6.5*SR)], .16, .3)
 x = filt(noise(6.8), 700, 4200)*(.6+.4*np.sin(np.arange(int(6.8*SR))/SR*5)**2)*env(int(6.8*SR), .1, .1); put(sfx, s["s12"], x, .045, .3)
 # ---- 믹스
-e = np.abs(voc).max(1); k = int(.35*SR); e = np.convolve(np.minimum(1, e*9), np.ones(k)/k, "same"); duck = (1-.48*np.clip(e*1.5, 0, 1))[:, None]
+e = np.abs(voc).max(1); k = int(.35*SR); e = uniform_filter1d(np.minimum(1, e*9), k); duck = (1-.48*np.clip(e*1.5, 0, 1))[:, None]
 mix = mus*.40*duck+sfx*.62*(1-.25*(1-duck)/.48)+voc*1.05; n = int(D*SR); mix = mix[:n]; mix[-int(1.2*SR):] *= np.linspace(1, 0, int(1.2*SR))[:, None]
 r = lambda b: 20*np.log10(np.sqrt((b[:n]**2).mean())+1e-9); print("RMS mus %.1f sfx %.1f voc %.1f" % (r(mus*.40), r(sfx*.62), r(voc)), "peak", np.abs(mix).max())
 mix = np.tanh(mix*1.0/max(1, np.abs(mix).max()/1.4)); sf.write(sys.argv[2], mix.astype(np.float32), SR, subtype="PCM_24"); print("done", D)
