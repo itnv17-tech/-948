@@ -1,9 +1,9 @@
 """조각 합치기 + 제목/자막/크레딧 + 소리. python finish.py <seg> <mix.wav> <글꼴폴더> <tts> <out.mp4>"""
-import sys, glob, subprocess, numpy as np, soundfile as sf
+import os, sys, glob, subprocess, numpy as np, soundfile as sf
 from PIL import Image, ImageDraw, ImageFont
 from shots import table, FPS
 from script import LINES
-seg, wav, fd, tts, out = sys.argv[1:6]; tb, NF = table(); KO = {i: k for i, e, k in LINES}; T0 = {f.__name__: a/FPS for f, a, k, n in tb}; LEN = {f.__name__: k/FPS for f, a, k, n in tb}
+seg, wav, fd, tts, out = map(os.path.abspath, sys.argv[1:6]); tb, NF = table(); KO = {i: k for i, e, k in LINES}; T0 = {f.__name__: a/FPS for f, a, k, n in tb}; LEN = {f.__name__: k/FPS for f, a, k, n in tb}
 B = lambda n: ImageFont.truetype(f"{fd}/GowunBatang-Bold.ttf", n); R = lambda n: ImageFont.truetype(f"{fd}/GowunBatang-Regular.ttf", n); G = ImageFont.truetype(f"{fd}/GothicA1-Medium.ttf", 40)
 def text(items, h, sp=0):
     im = Image.new("L", (1920, h), 0); d = ImageDraw.Draw(im)
