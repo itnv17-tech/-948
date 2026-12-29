@@ -53,14 +53,15 @@ def leg(side=1, m=None, cm=None, knee=1.05, bend=.10, name="leg", foot_=True, to
         for q in np.linspace(0, 1, 34): a = q*2*np.pi*1.6+i; z = t0+q*.13; c = an+(k-an)*z; rr = .044+.006*np.sin(q*11+i); P.append(c+V(np.cos(a)*rr, np.sin(a)*rr, 0))
         P = np.array(P); wd = rng.uniform(.018, .034); a = P+V(0, 0, wd); v = np.stack([P, a], 1).reshape(-1, 3)+rng.normal(0, .0016, (68, 3)); j = np.arange(33)*2; Vv.append(v); Ff.append(np.stack([j, j+2, j+3, j+1], -1)+off); off += len(v)
     w = mesh(name+"wrap", np.concatenate(Vv), np.concatenate(Ff), cm or m); so = w.modifiers.new("t", "SOLIDIFY"); so.thickness = .004; ss = w.modifiers.new("s", "SUBSURF"); ss.levels = ss.render_levels = 1; w.parent = r; return r
-def hand(side=1, m=None, name="hand", curl=(10, 16, 14), spread=1., res=.0032, forearm=.55, thumb=25):
+def hand(side=1, m=None, name="hand", curl=(10, 16, 14), spread=1., res=.0032, forearm=.55, thumb=25, curls=None):
     """손목이 원점, 손가락은 -Z로 늘어짐. 손가락 길이 30cm. 손바닥은 -X*side 쪽"""
     segs = []; L = [(-.030, .098, .072, .052), (-.010, .110, .082, .058), (.011, .104, .077, .054), (.031, .084, .060, .046)]
     for i, (x, a, b_, c) in enumerate(L):
         p = V(x*1.0, 0, -.115-.006*(1.5-abs(i-1.5))); ang = 0; fan = math.radians((i-1.5)*3.2*spread); pts = [p]
-        for ln, cu in zip((a, b_, c), curl): ang += math.radians(cu+(i*2.2-3)); d = V(math.sin(fan), -math.sin(ang), -math.cos(ang)*math.cos(fan)); pts.append(pts[-1]+d*ln)
+        for ln, cu in zip((a, b_, c), curls[i] if curls else curl): ang += math.radians(cu+(i*2.2-3)); d = V(math.sin(fan), -math.sin(ang), -math.cos(ang)*math.cos(fan)); pts.append(pts[-1]+d*ln)
         segs.append((V(x*.45, 0, -.012), pts, .0098-.0006*abs(i-1)))
     th = math.radians(thumb); p0 = V(-.030, -.004, -.045); p1 = p0+V(-.045, -.012, -.055); p2 = p1+V(-.020, -.022, -.070); p3 = p2+V(-.002, -.020, -.052); allp = np.concatenate([np.array(s[1]) for s in segs]+[np.array([p0, p1, p2, p3, V(0, 0, forearm*.0+.06)])])
+    hand.pts = [np.array(s_[1])*[side, 1, 1] for s_ in segs]
     def sdf(p):
         d = cap(p, (0, 0, .05), (0, 0, -.01), .021, .022)
         for x, a, *_ in L: d = smin(d, cap(p, (x*.45, 0, -.012), (x, 0, -.115), .0105, .0112), .012)
@@ -105,7 +106,7 @@ class Thing:
     def __init__(s, frost=.55, lamp=0., scarf=True, cloth=True, lampcol=(1, .60, .26), seed=0):
         s.root = obj("thing", None); s.m = thing_mats(frost); s.c = cloth_mat(frost*.9); s.o = {}; m = s.m
         def put(k, vf, mm=m, sub=0): o = mesh("t"+k, vf[0], vf[1], mm, parent=s.root, sub=sub); o.rotation_mode = "QUATERNION"; s.o[k] = o; return o
-        for sd, k in ((1, "R"), (-1, "L")): o = foot(sd, "tfoot"+k, m); o.parent = s.root; o.rotation_mode = "QUATERNION"; s.o["foot"+k] = o; put("shin"+k, shin_mesh()); put("thigh"+k, bone("thigh", TH_, .060, .036, .062)); put("ua"+k, bone("ua", UA, .036, .026, .044)); put("fa"+k, bone("fa", FA, .029, .019, .033)); h = hand(sd, m, "thand"+k, res=.0032); h.parent = s.root; h.rotation_mode = "QUATERNION"; s.o["hand"+k] = h
+        for sd, k in ((1, "R"), (-1, "L")): o = foot(sd, "tfoot"+k, m); o.parent = s.root; o.rotation_mode = "QUATERNION"; s.o["foot"+k] = o; put("shin"+k, shin_mesh()); put("thigh"+k, bone("thigh", TH_, .060, .036, .062)); put("ua"+k, bone("ua", UA, .036, .026, .044)); put("fa"+k, bone("fa", FA, .029, .019, .033)); h = hand(sd, m, "thand"+k, res=.0032); h.parent = s.root; h.rotation_mode = "QUATERNION"; s.o["hand"+k] = h; s.fp = {**getattr(s, "fp", {}), k: hand.pts}
         put("torso", _segm("torso", torso_sdf, V(-.42, -.24, -.20), V(.42, .24, 1.06), .012))
         if cloth: v, f = robe(); o = put("cloth", (v, f), s.c, 1); so = o.modifiers.new("t", "SOLIDIFY"); so.thickness = .007; s.cv = v
         hd = s.hd = obj("head", None, parent=s.root); hd.rotation_mode = "QUATERNION"; bk = mat("hb", (.012, .012, .013), .55, .5, build=lambda n, p: (n.set(p, "Normal", n.bump(n.noise(60, 5, .7, co=n.obj()), .4, .004)), n.set(p, "Base Color", n.mix(n.math("MULTIPLY", n.ramp(n.noise(46, 6, .8, co=n.obj()), [(.52, 0.), (.70, .7)]), frost), (.013, .012, .013), (.5, .56, .64))))); R = .215   # 원반 축 = +Y(앞)
@@ -114,6 +115,12 @@ class Thing:
         s.sp = light("SPOT", (0, .17, 0), 1, lampcol, .09, spot_size=math.radians(120), spot_blend=.8); s.sp.parent = hd; s.sp.rotation_euler = (math.radians(90), 0, 0); s.gl = light("POINT", (0, .16, 0), 1, lampcol, .08); s.gl.parent = hd
         if scarf: s._scarf()
         s.lamp(lamp); s.pose()
+    def sethand(s, k, **kw):
+        """손을 다른 손가락 모양으로 바꿈"""
+        o = s.o["hand"+k]; bpy.data.objects.remove(o, do_unlink=True); h = hand(1 if k == "R" else -1, s.m, "thand"+k, **kw); h.parent = s.root; h.rotation_mode = "QUATERNION"; s.o["hand"+k] = h; s.fp[k] = hand.pts; return s
+    def finger(s, k, i):
+        """손가락 i(0=검지)의 마디 위치 네 개 (세계 좌표)"""
+        o = s.o["hand"+k]; Q = np.array(o.rotation_quaternion.to_matrix()); R = rz(math.degrees(s.root.rotation_euler[2])); return np.array([R@(np.array(o.location)+Q@p)+np.array(s.root.location) for p in s.fp[k][i]])
     def lamp(s, k, spot=26.): s.ln.node.inputs[1].default_value = 7.*k+.0001; s.sp.data.energy = spot*k; s.gl.data.energy = 2.2*k; s.sp.hide_render = s.gl.hide_render = bool(k <= 0)
     def _scarf(s):
         import people; n = 24; T = np.linspace(0, 1, 70); a = T*2*np.pi*1.55-.4; P = np.stack([np.sin(a)*(.092+.01*np.sin(a*2)), .0+np.cos(a)*(.092+.008*np.sin(a*3)), .905+.05*T+.014*np.sin(a+.6)], 1); u = np.linspace(0, 2*np.pi, n, endpoint=False); Vv = [p+(d := p*[1, 1, 0]/np.linalg.norm(p[:2]))[None]*((.013+.004*np.sin(u*3+i*.2))*np.cos(u))[:, None]+V(0, 0, 1)[None]*((.034+.004*np.sin(u*5-i*.13))*np.sin(u))[:, None] for i, p in enumerate(P)]; v = np.concatenate(Vv); i = np.arange(70*n).reshape(-1, n); j = np.roll(i, -1, 1); f = np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4); m = people.knit("oldscarf", (.17, .030, .024), 420, 1.); uv = np.stack([np.repeat(T, n)*.35, np.tile(np.linspace(0, .1, n), 70)], 1); s.o["scarf"] = mesh("sc", v, f, m, uv=uv, fuv=f, sub=1, parent=s.root)

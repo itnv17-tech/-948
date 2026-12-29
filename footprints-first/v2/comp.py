@@ -27,7 +27,7 @@ def _splat(z, fa, Ra, la, fb, Rb, lb, W, H):
             o[j, i] = m
     return o
 @njit(parallel=True, fastmath=True, cache=True)
-def _fetch(D, c, z, fa, Ra, la, fb, Rb, lb):
+def _fetch(D, c, z, e, fa, Ra, la, fb, Rb, lb):
     """목표 깊이 D로 역투영해 원본에서 색을 읽음. 가려졌으면 무게 0"""
     H, W = D.shape; h, w = z.shape; s = w/W; o = np.zeros((H, W, 3), np.float32); wt = np.zeros((H, W), np.float32); M = Ra.T@Rb; t = Ra.T@(lb-la)
     for j in prange(H):
@@ -39,15 +39,19 @@ def _fetch(D, c, z, fa, Ra, la, fb, Rb, lb):
             u = (qx/qz*fa+W/2)*s-.5; v = (-qy/qz*fa+H/2)*s-.5
             if u < -1 or v < -1 or u > w or v > h: continue
             u = min(max(u, 0.), w-1.001); v = min(max(v, 0.), h-1.001); x0 = int(u); y0 = int(v); a = u-x0; b = v-y0; zz = min(z[y0, x0], z[y0, x0+1], z[y0+1, x0], z[y0+1, x0+1]); zm = max(z[y0, x0], z[y0, x0+1], z[y0+1, x0], z[y0+1, x0+1]); g = 1. if (qz > zz*.985-.02 and qz < zm*1.015+.02) else .004
+            g *= min(e[y0, x0], e[y0, x0+1], e[y0+1, x0], e[y0+1, x0+1])
             for k in range(3): o[j, i, k] = (c[y0, x0, k]*(1-a)+c[y0, x0+1, k]*a)*(1-b)+(c[y0+1, x0, k]*(1-a)+c[y0+1, x0+1, k]*a)*b
             wt[j, i] = g
     return o, wt
+def edges(z):
+    """앞 물체의 가장자리에 붙은 배경 픽셀은 색이 섞여 있으므로 무게를 낮춤"""
+    m = cv2.erode(z, np.ones((5, 5), np.uint8)); return np.where(z > m*1.07+.02, .02, 1.).astype(np.float32)
 def reproject(keys, cam):
     """keys: [(색, 깊이, 카메라, 무게)] -> 목표 카메라의 그림과 깊이"""
     lb, Rb, fb = cammat(cam); acc = 0; ws = 1e-9; Ds = []
     for c, z, k, w in keys: la, Ra, fa = cammat(k); Ds.append(_splat(z, fa, Ra, la, fb, Rb, lb, W, H))
     D = np.minimum.reduce(Ds); m = cv2.erode(D, np.ones((3, 3), np.uint8)); D = np.where(D > 1e8, m, D); D = np.where(D > 1e8, 1500., D).astype(np.float32)
-    for (c, z, k, w) in keys: la, Ra, fa = cammat(k); o, g = _fetch(D, c, z, fa, Ra, la, fb, Rb, lb); g = cv2.GaussianBlur(g, (0, 0), .8)*w+1e-7; acc = acc+o*g[..., None]; ws = ws+g
+    for (c, z, k, w) in keys: la, Ra, fa = cammat(k); o, g = _fetch(D, c, z, edges(z), fa, Ra, la, fb, Rb, lb); g = cv2.GaussianBlur(g, (0, 0), .8)*w+1e-7; acc = acc+o*g[..., None]; ws = ws+g
     return acc/ws[..., None], D
 def up(x): return cv2.resize(x, (W, H), interpolation=cv2.INTER_CUBIC) if x.shape[:2] != (H, W) else x
 def sharp(x, k=.35, s=1.1): return np.maximum(x+(x-cv2.GaussianBlur(x, (0, 0), s))*k, 0)
@@ -137,7 +141,7 @@ def air(im, D, cam, fx):
     """공기: 거리 안개와 빛줄기. D는 렌더 해상도 그대로 (물체 가장자리가 계단지지 않게)"""
     im = np.nan_to_num(im).astype(np.float32)
     if "haze" in fx:
-        col, st, be, mx = fx["haze"]; k = max(3, int(round(D.shape[1]/768*2))*2+1); K = np.ones((k, k), np.uint8); Dh = cv2.erode(cv2.dilate(D, K), K); Dh = np.where(Dh > 60, 80, Dh).astype(np.float32); a = (mx*(1-np.exp(-np.maximum(0, Dh-st)/be))).astype(np.float32); a = cv2.GaussianBlur(a, (0, 0), .6)
+        col, st, be, mx = fx["haze"]; K = np.ones((3, 3), np.uint8); Dh = cv2.erode(cv2.dilate(D, K), K); Dh = np.where(Dh > 60, 80, Dh).astype(np.float32); a = (mx*(1-np.exp(-np.maximum(0, Dh-st)/be))).astype(np.float32); a = cv2.GaussianBlur(a, (0, 0), .6)
         if a.shape != (H, W): a = np.clip(cv2.resize(a, (W, H), interpolation=cv2.INTER_CUBIC), 0, 1)
         a = a[..., None]; im = im*(1-a)+np.array(col, np.float32)*a
     for b in fx.get("beam", []): im = im+beam(D, cam, b["P"], b.get("A"), b.get("inner", 8), b.get("outer", 14), b.get("k", .002), b.get("col", (1, .88, .66)), b.get("far", 40.))

@@ -53,7 +53,7 @@ def S35():
 def path_(y, k=1.): return .55*k*math.sin(y*.16)
 def storm(seed=5, n=130, x0=-3.0, x1=6.4):
     world((.0045, .0068, .0125)); ms = tree_mats(.9); rng = np.random.default_rng(seed); forest([(-26, 26, -14, 60)], n*3, seed, clear=lambda x, y: x0 < x < x1, H=(7, 13), mats=ms)
-def child_actor(expr=None, **k): return Actor("hood", targets=mh.child(expr or {}), **k)
+def child_actor(expr=None, **k): return Actor("hood", targets=mh.child(expr or {}), **{"gloves": True, **k})
 def windy(P, wind, t, k=1.):
     """사람 목도리 끝을 바람에 날림 (정지 자세에서 휘어 둠). wind는 몸 좌표"""
     if not hasattr(P, "_w0"): P._w0 = {n: P.parts[n][0].copy() for n in ("scarfend", "scarfback") if n in P.parts}
@@ -68,13 +68,14 @@ def stormfx(tr, k=.05, glow=.018, snow=.55, wind=(-1.2, -4.6, -1.3), n=26000, ha
     def f(t): P, A = tr(t); return dict(haze=haze, beam=[dict(P=P, A=A, inner=14, outer=60, k=k, col=(1, .60, .26), far=far), dict(P=P, inner=None, k=glow, col=(1, .58, .24), far=far)], snow=dict(n=n, wind=wind, k=1., lights=[(P.tolist(), (1, .60, .26), snow)], amb=(.022, .032, .055), size=.0065, dt=.022))
     return f
 class Duo:
-    """등불 얼굴이 뒷걸음으로 앞장서고, 아이가 손을 잡고 따라 걷는다. +Y로 나아감"""
-    def __init__(s, frost=.35, gap=1.16, expr=None): s.T = Thing(frost, 1.); s.C = child_actor(expr); s.gap = gap; s.v = .62
+    """등불 얼굴이 뒷걸음으로 앞장서고, 아이가 그 검지 하나를 쥐고 따라 걷는다. +Y로 나아감"""
+    def __init__(s, frost=.35, gap=1.20, expr=None): s.T = Thing(frost, 1.); s.T.sethand("R", curls=((4, 7, 6), (26, 44, 34), (32, 50, 40), (36, 54, 42)), thumb=36, spread=1.4); s.C = child_actor(expr); s.gap = gap; s.v = .62
     def at(s, y, t, wind=(-.35, -.62), hold=1., bend=30, power=420.):
         cx, T, C = -.30, s.T, s.C; ph = y/(.36*2*1.24); windy(C.P, (-wind[0], -wind[1]), t); C.place(cx, y, -.05, 180).walk(ph % 1, .36, arms=34, head=(-6, -15+2*math.sin(t*2), 0), spine=4); st_ = .52; qp = -(y+s.gap)/(st_*2*1.24)
-        ft, hip, _ = thing.walk(qp % 1, st_, 1.47, .12); ft = tuple((x, yy, (l[0]-.06 if not np.isscalar(l) else l-.06, l[1] if not np.isscalar(l) else 0), a) for x, yy, l, a in ft); base = V(.16, y+s.gap, 0); g = V(cx+.20, y+.17, .78+.015*math.sin(ph*4*math.pi)); hp = V(-(g[0]-base[0]), -(g[1]+.13-base[1]), g[2]+.235); sway = 1.2*math.sin(qp*2*math.pi)
-        T.lamp(1., power); T.pose(base, 180, feet=ft, hip=hip-.02, lean=bend, side=sway, arms=((8, 6, 10), (6, -2+4*math.sin(qp*2*math.pi), 8)), head=(10, 14, 0), handpos=(hp, None) if hold else None, handrot=(thing.rx(26), None) if hold else None, wind=(*wind, t))
-        if hold: C.reach("R", C.local(g+V(0, -.075, .02)), (-1, .5, -.6), mh.rot((1, 0, 0), -78)); C.fingers("R", {q: (46, 50, 24) for q in "2345"}, (10, 20, 20, 20))
+        ft, hip, _ = thing.walk(qp % 1, st_, 1.47, .12); ft = tuple((x, yy, (l[0]-.06 if not np.isscalar(l) else l-.06, l[1] if not np.isscalar(l) else 0), a) for x, yy, l, a in ft); base = V(.16, y+s.gap, 0); sway = 1.2*math.sin(qp*2*math.pi)
+        g = V(cx+.17, y+.27, .905+.012*math.sin(ph*4*math.pi)); hr = thing.rx(20)@thing.ry(-8); q = s.T.fp["R"][0]; gb = V(-(g[0]-base[0]), -(g[1]-base[1]), g[2]); hp = gb-hr@thing.rz(70)@((q[1]+q[2])/2)
+        T.lamp(1., power); T.pose(base, 180, feet=ft, hip=hip-.02, lean=bend, side=sway, arms=((8, 6, 10), (6, -2+4*math.sin(qp*2*math.pi), 8)), head=(10, 14, 0), handpos=(hp, None) if hold else None, handrot=(hr, None) if hold else None, wind=(*wind, t))
+        if hold: P = T.finger("R", 0); a = yawm(-180)@((P[2]-P[1])/np.linalg.norm(P[2]-P[1])); N_ = V(1, -.15, 0); N_ = N_-a*(a@N_); F_ = np.cross(N_, a); F_ = F_ if F_[1] < 0 else -F_; C.hold("R", C.local((P[1]+P[2])/2), F_, N_, curl=(50, 84, 52), thumb=(30, 38, 34, 34), pole=(-1, .5, -.6), off=.021)
         C.done(); return hdpos(T)
 def kidtrack(n=70, x=-.30, y0=-9): return [(x+(.07 if i % 2 else -.07), i*.36+y0, 0., 1 if i % 2 else -1) for i in range(n)]
 def S36a():
@@ -89,8 +90,8 @@ def S36b():
     return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH((.62, -1.62, .98), (.54, -1.34, 1.00), t, D), to=PUSH((-.06, 1.9, 1.90), (-.08, 1.7, 1.78), t, D), lens=26, dof=3.3, fstop=2.8), spp=26, w=1280, fx=stormfx(track(upd, D), k=.022, glow=.008, wind=(-1.0, -4.4, -1.3)))
 def S36d():
     """맞잡은 손"""
-    storm(); D = 3.4; X = Duo(); Field(range(1, 1), pair=False, kids=kidtrack()).build(snow_mat(), strip=.06, ys=(-8, 26)); upd = lambda t: X.at(t*X.v*.8, t); c = lambda t: V(-.10, t*X.v*.8+.17, .86)
-    return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=c(t)+V(1.10, -.42, .10), to=c(t)+V(0, .02, .02), lens=50, dof=1.17, fstop=2.0), spp=30, w=1280, fx=stormfx(track(upd, D), k=.03, glow=.010))
+    storm(); D = 3.4; X = Duo(); Field(range(1, 1), pair=False, kids=kidtrack()).build(snow_mat(), strip=.06, ys=(-8, 26)); upd = lambda t: X.at(t*X.v*.8, t); c = lambda t: V(-.13, t*X.v*.8+.27, .905)
+    return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=c(t)+V(.86, -.30, .06), to=c(t)+V(0, .03, .045), lens=50, dof=.91, fstop=2.4), spp=30, w=1280, fx=stormfx(track(upd, D), k=.03, glow=.010))
 def S36c():
     """손을 잡고, 눈보라 속을"""
     storm(); D = 6.0; X = Duo(); Field(range(1, 1), pair=False, kids=kidtrack()).build(snow_mat(), strip=.06, ys=(-8, 26), fine=[(-1.2, .6, -4, 7, .02)]); upd = lambda t: X.at(t*X.v, t)
@@ -106,6 +107,6 @@ def S38():
     D = 11.4; w = wood("tblw", (.16, .11, .07), (.36, .27, .18), .4, .3); planks("tb", (-.7, -.42, -.03), (1, 0, 0), (0, 1, 0), 1.4, .95, w, .30, .03, .001, 8, lens=(3, 4)); world((.20, .24, .28)); light("AREA", (-1.0, .7, 1.1), 24, (1, .95, .88), .6, (0, .05, 0)); W_, H_ = .30, .417; u0, v0 = 614/1080, 1-300/1500; m = pic("drw0", TX+"draw_f0.png", .9, .15); n = N(m); p = n.n.get("Principled BSDF"); uv = n.uv(); s_ = n("ShaderNodeSeparateXYZ", {0: uv}).outputs; dx = n.math("MULTIPLY", n.math("SUBTRACT", s_[0], u0), W_); dy = n.math("MULTIPLY", n.math("SUBTRACT", s_[1], v0), H_); an = n.math("ARCTAN2", n.math("MULTIPLY", dy, -1.), dx); an = n.math("MODULO", n.math("ADD", an, 2*math.pi), 2*math.pi); th = n("ShaderNodeValue").outputs[0]; rr = n.math("SQRT", n.math("ADD", n.math("MULTIPLY", dx, dx), n.math("MULTIPLY", dy, dy))); k = n.math("MULTIPLY", n.math("LESS_THAN", an, th), n.math("LESS_THAN", rr, .044)); n.set(p, "Base Color", n.mix(k, n.img(TX+"draw_f0.png", uv).outputs[0], n.img(TX+"draw_f1.png", uv).outputs[0])); sheet("dr", (0, -.07, .007), W_, H_, m, None, .0)
     cx, cy = (u0-.5)*W_, (v0-.5)*H_-.07; A = Actor("sweater", targets=mh.child(), scarf=None, hide_head=True); g = obj("crg", None); g.rotation_mode = "QUATERNION"; bk = mat("wax", (.012, .012, .013), .42); cyl("cr", (0, 0, .007), (0, 0, .064), .0050, mat("wrap", (.045, .045, .05), .7), 20, parent=g, smooth=True); cyl("ct", (0, 0, 0), (0, 0, .008), .0022, bk, 16, r2=.0046, parent=g, smooth=True); ribbon("new", [(-.44, -.40, .014), (-.37, -.26, .022), (-.285, -.13, .014), (-.255, -.02, .018), (-.265, .08, .012)], .046, knitband("new", .78, .89, L=.48), .004, 0., 4)
     def upd(t):
-        q = np.clip((t-.5)/3.5, 0, 1); q = q+.010*math.sin(q*22)*q*(1-q)*4; a = 2*math.pi*1.06*q; th.default_value = min(a, 6.2832)+.02 if t > .5 else 0.; off = sm(4.1, 5.6, t); tip = V(cx+.0312*math.cos(a), cy-.0324*math.sin(a), .0085)+V(.16, -.22, .09)*off+V(0, 0, .02)*sm(4.05, 4.4, t); A.place(.05, -.27, -.60, 180).base(arms=30, spine=22, breath=.4*math.sin(t*2)); d = yawm(180)@A.pen("R", A.local(tip), ext=.022, gap=.012); A.hold("L", A.local(V(-.120, -.12, .018)), (.30, -.95, -.05), (0, 0, -1), curl=(12, 16, 10), off=.012); A.done(); g.location = tip; g.rotation_quaternion = Vector(d).to_track_quat("Z", "Y")
+        q = np.clip((t-.5)/3.5, 0, 1); q = q+.010*math.sin(q*22)*q*(1-q)*4; a = 2*math.pi*1.06*q; th.default_value = min(a, 6.2832)+.02 if t > .5 else 0.; off = sm(4.1, 5.6, t); tip = V(cx+.0312*math.cos(a), cy-.0324*math.sin(a), .0085)+V(.16, -.22, .09)*off+V(0, 0, .02)*sm(4.05, 4.4, t); A.place(.06, -.335, -.60, 180).base(arms=30, spine=16, breath=.4*math.sin(t*2)); d = yawm(180)@A.pen("R", A.local(tip), ext=.022, gap=.012); A.hold("L", A.local(V(-.120, -.12, .018)), (.30, -.95, -.05), (0, 0, -1), curl=(12, 16, 10), off=.012); A.done(); g.location = tip; g.rotation_quaternion = Vector(d).to_track_quat("Z", "Y")
     def cam(t): k = sm(4.6, 10.6, t)**1.0; h = math.exp(lerp(math.log(.50), math.log(.042), k)); return dict(loc=(lerp(.0, cx, sm(3.5, 7, t)), lerp(cy-.125, cy, sm(3.5, 7.5, t))-h*.22, h), to=(lerp(.0, cx, sm(3.5, 7, t)), lerp(cy-.075, cy, sm(3.5, 7.5, t)), 0), lens=34, dof=h*1.02, fstop=4.)
     return dict(dur=D, mode="mixa", anim=[(0, int(5.9*24)), (int(5.9*24), int(D*24)-1)], step=2, upd=upd, cam=cam, spp=28, w=1440)

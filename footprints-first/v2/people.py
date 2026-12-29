@@ -73,6 +73,10 @@ class Person:
         keep = np.ones(len(u), bool)
         if outfit: keep = (hd > .02) | (v[:, 2] > B.at("neck01")[2]-.05) | (hn > .5)
         if gloves: keep &= hn < .5
+        if gloves:
+            gf = (hn > .40)[f].all(1); n_ = np.zeros_like(v); t_ = np.cross(v[f[:, 1]]-v[f[:, 0]], v[f[:, 2]]-v[f[:, 0]])
+            for i in range(f.shape[1]): np.add.at(n_, f[:, i], t_)
+            n_ /= np.linalg.norm(n_, axis=1, keepdims=True)+1e-9; add("glove", v+n_*.0022, f[gf], uv, fuv[gf], W, knit("mitt", (.40, .030, .024), 420, 1.), 1)
         if hide_head: keep &= v[:, 2] < B.at("neck01")[2]+.01
         fk = keep[f].all(1); s.skin = skin or skin_mat(); add("body", v, f[fk], uv, fuv[fk], W, s.skin, 1)
         if not hide_head:

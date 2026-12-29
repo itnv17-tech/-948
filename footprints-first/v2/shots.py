@@ -22,10 +22,16 @@ def plan(q):
         for a, b in q["anim"]: k |= set(range(a, min(b, N-1)+1, q.get("astep", 1)))
         last = max(b for a, b in q["anim"]); k |= set(range(last, N, st)); return N, sorted(k), "keys"
     return N, sorted(set(list(range(0, N, st))+[N-1])), mode
+def held(p):
+    """다른 프로세스가 지금 그리고 있는 프레임인지. 죽은 프로세스의 잠금은 무시"""
+    try: pid = int(open(p).read() or 0)
+    except (OSError, ValueError): return False
+    try: return pid > 0 and "shots.py" in open(f"/proc/{pid}/cmdline").read()
+    except OSError: return False
 if __name__ == "__main__":
     n = sys.argv[1]; test = "test" in sys.argv; reset(); q = ALL[n](); N, ks, mode = plan(q); cam = q["cam"]; pr = lambda x: {k: (list(map(float, v)) if hasattr(v, "__len__") else float(v)) for k, v in x.items() if v is not None}
     if test:
-        import post, comp; ts = [float(a) for a in sys.argv[3:]] or [q["dur"]*.05, q["dur"]*.5, q["dur"]*.95]
+        import post, comp; os.makedirs(f"{SP}/rt", exist_ok=True); json.dump(dict(N=N, keys=len(ks), mode=mode, w=q.get("w", 1600), spp=q.get("spp", 48)), open(f"{SP}/rt/{n}.json", "w")); ts = [float(a) for a in sys.argv[3:]] or [q["dur"]*.05, q["dur"]*.5, q["dur"]*.95]
         for j, t in enumerate(ts):
             t0 = time.time()
             if mode == "states" and j: reset(); q = ALL[n](int(sum(a <= t for a in q["states"])-1)); cam = q["cam"]
@@ -37,7 +43,7 @@ if __name__ == "__main__":
     for i in (only or ks):
         f = f"{d}/{i:04d}"
         if os.path.exists(f+".exr") and not only: continue
-        if os.path.exists(f+".lock"): continue
-        open(f+".lock", "w").close()
+        if held(f+".lock"): continue
+        open(f+".lock", "w").write(str(os.getpid()))
         if mode == "states" and i: reset(); q = ALL[n](ks.index(i)); cam = q["cam"]
         (q.get("upd") or (lambda t: 0))(i/24); setcam(cam(i/24)); render(f+"_", q.get("w", 1600), q.get("spp", 48), passes=("z",)); os.replace(f+"_.exr", f+".exr"); os.remove(f+".lock"); c += 1; print(n, i, "/", N, round((time.time()-T)/c, 1), "s/frame", flush=True)
