@@ -7,11 +7,11 @@ def night(k=1., lamp=True, amb=1., moon=0.):
     if moon: o = light("SUN", (0, 0, 9), moon, (.55, .70, 1.), math.radians(4)); o.rotation_euler = Vector((.62, -.35, -.58)).to_track_quat("-Z", "Y").to_euler()
     return lamp_pole(power=420*k) if lamp else None
 def left(h, m): return int(36-((h-21)*60+m)//5)                                  # 남은 발자국 수
-def stand(n, frost=.5, lamp=0., **k):
+def stand(n, frost=.5, lamp=0., z=-.108, **k):
     """남은 발자국 n개일 때: 두 발이 n, n+... 이 아니라 마지막 두 자국(n-1, n) 위에 서 있음. 등은 오두막 쪽"""
-    T = Thing(frost, lamp); a, b = print_pos(n-1), print_pos(n); ym = (a[1]+b[1])/2; R, L = (a, b) if a[0] > 0 else (b, a); T.pose((0, ym, 0), feet=((R[0], R[1]-ym, -.108, 0), (L[0], L[1]-ym, -.108, 0)), hip=1.31, lean=k.pop("lean", 5), arms=k.pop("arms", ((3, 2, 5), (3, 4, 4))), **k); return T
-def field(n, fine=(), boots=True, wave=(), trees=700, pair=True, refl=.35, hole=0., **k):
-    sn = snow_mat(k.pop("close", False), hole=hole); Field(range(1, n+1), pair=pair, boots=her_boots() if boots else ()).build(sn, fine=fine, **k); trees and surround(trees); fm = flag_mats(); return [flag(i, fm, refl=refl) for i in range(1, 41)]
+    T = Thing(frost, lamp); a, b = print_pos(n-1), print_pos(n); ym = (a[1]+b[1])/2; R, L = (a, b) if a[0] > 0 else (b, a); T.pose((0, ym, 0), feet=((R[0], R[1]-ym, z, 0), (L[0], L[1]-ym, z, 0)), hip=1.31, lean=k.pop("lean", 5), arms=k.pop("arms", ((3, 2, 5), (3, 4, 4))), **k); return T
+def field(n, fine=(), boots=True, wave=(), trees=700, pair=True, refl=.35, hole=0., depth=.115, **k):
+    sn = snow_mat(k.pop("close", False), hole=hole); Field(range(1, n+1), pair=pair, depth=depth, boots=her_boots() if boots else ()).build(sn, fine=fine, **k); trees and surround(trees); fm = flag_mats(); return [flag(i, fm, refl=refl) for i in range(1, 41)]
 def woman_desk(expr=None, **k): A = Actor("sweater", expr); A.place(1.60, -1.06, FLOOR, 180).desk(**k).done(); return A
 def S10():
     """비상 채널의 목소리"""
@@ -104,7 +104,7 @@ def S16():
 EYE = (.36, 15.7, 1.52)
 def S18():
     """나무가 아니다"""
-    night(amb=.22); field(12, fine=[(-.9, 1.7, 16.2, 22.5, .008)], boots=False, refl=.12); stand(12, .75, arms=((1, 9, 2), (2, 5, 4))); L = flash(170, 21, .6); eye = V(*EYE); f1 = print_pos(11); D = 14.6
+    night(amb=.22); field(12, fine=[(-.9, 1.7, 16.2, 22.5, .008)], boots=False, refl=.12, depth=.078); stand(12, .75, z=-.050, arms=((1, 9, 2), (2, 5, 4))); L = flash(170, 21, .6); eye = V(*EYE); f1 = print_pos(11); D = 14.6
     f0 = print_pos(10); K = [(0, (f0[0]+.10, f0[1]-.02, .0)), (1.7, (f0[0]+.13, f0[1]+.05, .0)), (3.1, (.20, f1[1]+.02, .02)), (6.1, (.20, f1[1]+.02, .05)), (9.3, (.13, f1[1]-.10, .74)), (10.0, (.12, f1[1]-.10, .82)), (11.8, (.15, f1[1]-.08, .60)), (14.6, (.18, f1[1]-.05, .34))]
     def tg(t):
         for (a, p), (b, q) in zip(K[:-1], K[1:]):
@@ -121,10 +121,10 @@ def S19():
     A.place(1.05, y, 0, 180).base().done(); e0 = A.world(A.B.at("eye.L")*.5+A.B.at("eye.R")*.5)+V(0, .02, -.02); return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH(e0+V(-.26, 1.02, -.03), e0+V(-.22, .86, -.03), t, D), to=e0+V(.0, 0, -.012), lens=56, dof=float(np.linalg.norm(V(-.24, .92, 0))), fstop=2.2), spp=36, w=1440)
 def S20(n=11):
     """불이 꺼졌다 켜지면, 한 걸음 가까이"""
-    night(amb=.22); field(n, fine=[(-.7, 2.2, 14.8, 23, .009)], boots=False, refl=.12); stand(n, .75, arms=((1, 5, 3), (2, 8, 2))); L = flash(150, 23, .6); eye = V(*EYE); f1 = print_pos(n-1); D = 3.6
+    night(amb=.22); field(n, fine=[(-.7, 2.2, 14.8, 23, .009)], boots=False, refl=.12, depth=.078); stand(n, .75, z=-.050, arms=((1, 5, 3), (2, 8, 2))); L = flash(150, 23, .6); eye = V(*EYE); f1 = print_pos(n-1); D = 3.6
     def upd(t): j = V(math.sin(t*7.1)+.6*math.sin(t*11.3), 0, math.sin(t*8.7+1)+.5*math.sin(t*13.9))*.016; aimlight(L, eye+V(.17, .22, -.36), V(f1[0], f1[1]-.02, .10)+j)
     return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=eye+V(.012*math.sin(t*2.9), -.14*sm(.1, .6, t), .010*math.sin(t*3.7+1)), to=(f1[0]+.22, f1[1]+.42, .22), lens=36, dof=2.1, fstop=2.8), spp=24, w=1280)
 def S21():
     """뒤꿈치가 이쪽을 향해 있다"""
-    night(amb=.4); field(11, fine=[(-.9, 1.4, 16.4, 21.5, .006)], boots=False, close=True); stand(11, .42); f1 = print_pos(10); L = flash(150, 30, .6); aimlight(L, (f1[0]+1.25, f1[1]-1.55, .95), (f1[0]+.03, f1[1]+.05, .0)); D = 6.4
+    night(amb=.4); field(11, fine=[(-.9, 1.4, 16.4, 21.5, .006)], boots=False, close=True, depth=.078); stand(11, .42, z=-.050); f1 = print_pos(10); L = flash(150, 30, .6); aimlight(L, (f1[0]+1.25, f1[1]-1.55, .95), (f1[0]+.03, f1[1]+.05, .0)); D = 6.4
     return dict(dur=D, cam=lambda t: dict(loc=PUSH((f1[0]+.40, f1[1]-.80, .80), (f1[0]+.43, f1[1]-.95, .82), t, D), to=(f1[0]+.05, f1[1]+.16, .02), lens=36, dof=(f1[0], f1[1]+.05, .0), fstop=2.8), step=38, spp=72)

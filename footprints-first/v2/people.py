@@ -36,6 +36,22 @@ def comb(B, n=26000, seed=1, hood=False, loose=70):
     # 잔털
     nf = 900; b = (ch if bun else al[0])[rng.integers(0, len(ch if bun else al[0]), nf)].copy(); r_ = b-c; r_ /= np.linalg.norm(r_, axis=2, keepdims=True); b += r_*(rng.uniform(.002, .016, (nf, 1, 1))*np.sin(np.linspace(0, 1, K)*rng.uniform(1, 5, (nf, 1)))[..., None]); al.append(b)
     return np.concatenate(al), c
+def brows(B, ex=None, n=430, seed=4):
+    """눈썹: 눈썹뼈 위에 심은 털 가닥. 표정에 따라 뿌리가 움직임 (겁에 질리면 안쪽 끝이 솟고 서로 다가감) -> add()에 넣을 (정점, 면, uv, 면uv, 가중치)"""
+    ex = ex or {}; g = lambda k: ex.get(f"{mh.E_}eyebrows-left-{k}", 0.); inr, up, dn = g("inner-up"), g("up"), g("down"); v, f = B.part()[:2]; e = (B.at("eye.L")+B.at("eye.R"))/2; k = abs(B.at("eye.L")[0])/.0275; hd = (v[:, 2] > e[2]-.10)[f].all(1); tri = np.concatenate([f[hd][:, [0, 1, 2]], f[hd][:, [0, 2, 3]]]); bvh = BVHTree.FromPolygons(v.tolist(), tri.tolist()); r = np.random.default_rng(seed); K = 5; VV = []; FF = []
+    S = [0, .25, .5, .7, .85, 1.]; I = lambda q, y: np.interp(q, S, y)
+    for sd in (1, -1):
+        q = r.beta(1.05, 1.15, n); t = np.clip(r.normal(0, .52, n), -1, 1); X = I(q, [11.5, 21, 31, 39, 46, 52.5]); Z = I(q, [13., 15.3, 17.3, 18., 16.3, 12.8])+t*I(q, [3.3, 3.6, 3.2, 2.7, 2.0, .7])
+        w = np.clip(1-q/.62, 0, 1)**1.25; Z = Z+inr*7.2*w+up*5.5*(.65+.35*np.sin(np.pi*q))-dn*4.5*(1-.5*q); X = X-(inr*1.7+dn*1.8)*np.clip(1-q/.5, 0, 1)
+        a = I(q, [78, 40, 18, 2, -14, -26])-t*15+r.normal(0, 7, n)+inr*8*w; L = I(q, [7., 8.6, 8., 7., 5.8, 4.2])*r.uniform(.7, 1.15, n)
+        P = np.zeros((n, K, 3)); x, z = X.copy(), Z.copy()
+        for j in range(K):
+            if j: b = np.radians(a-14*(j-1)/(K-2)); x = x+np.cos(b)*L/(K-1); z = z+np.sin(b)*L/(K-1)
+            u = j/(K-1)
+            for i in range(n):
+                h, nr, *_ = bvh.ray_cast((sd*x[i]*.001*k, -1., e[2]+z[i]*.001*k), (0, 1, 0)); nr = np.array(nr); nr = nr if nr[1] < 0 else -nr; P[i, j] = np.array(h)+nr*.001*k*(.10+.55*math.sin(math.pi*min(1, u*.85)))
+        rad = .000062*k*np.array([1, 1, .85, .6, .15])[None]*r.uniform(.75, 1.2, (n, 1)); d = np.gradient(P, axis=1); d /= np.linalg.norm(d, axis=2, keepdims=True)+1e-9; a1 = np.cross(d, V(0, 1, 0)); a1 /= np.linalg.norm(a1, axis=2, keepdims=True)+1e-9; a2 = np.cross(d, a1); ph = np.arange(3)*2*np.pi/3; T_ = P[:, :, None]+rad[..., None, None]*(np.cos(ph)[None, None, :, None]*a1[:, :, None]+np.sin(ph)[None, None, :, None]*a2[:, :, None]); i0 = np.arange(n*K*3).reshape(n, K, 3)+sum(len(q_) for q_ in VV); i1 = np.roll(i0, -1, 2); VV.append(T_.reshape(-1, 3)); FF.append(np.stack([i0[:, :-1], i1[:, :-1], i1[:, 1:], i0[:, 1:]], -1).reshape(-1, 4))
+    v = np.concatenate(VV); W = np.zeros((len(v), B.W.shape[1])); W[:, B.ix["head"]] = 1; return v, np.concatenate(FF), None, None, W
 def tex(name, path, rough=.5, cut=True, mul=(1, 1, 1), sheen=0, spec=.5, bump=0, aniso=0, hs=None, nrm=None, deblue=False):
     def b(n, p):
         t = n.img(path, n.uv()); c = t.outputs[0]
@@ -64,7 +80,7 @@ def knit(name, col, scale=240, rough=.95, bands=(), bcol=(.62, .52, .38)):
     return mat(name, col, rough, sheen=.35, spec=.2, build=b)
 class Person:
     """parts: dict(이름 -> (정지 정점, 가중치, 오브젝트)). pose() 후 update()"""
-    def __init__(s, targets, outfit="parka", hair="strand", skin=None, brow="eyebrow003", hairmul=(.30, .24, .22), eye="brown_eye", scarf=None, root=None, detail=1, gloves=False, hide_head=False):
+    def __init__(s, targets, outfit="parka", hair="strand", skin=None, hairmul=(.30, .24, .22), eye="brown_eye", scarf=None, root=None, detail=1, gloves=False, hide_head=False):
         s.B = B = mh.Body(targets); s.parts = {}; s.root = root or obj("person", None); s.rigid = {}
         cover = set(); sub = detail
         def add(nm, v, f, uv, fuv, W, m, sub=0, **k): o = mesh(nm, v, f, m, uv=uv, fuv=fuv, sub=sub, parent=s.root, **k); s.parts[nm] = [np.asarray(v, float), W, o]; return o
@@ -81,7 +97,8 @@ class Person:
         fk = keep[f].all(1); s.skin = skin or skin_mat(); add("body", v, f[fk], uv, fuv[fk], W, s.skin, 1)
         if not hide_head:
             a = B.fit("eyes/high-poly", "high-poly"); add("eyes", *a[:5], tex("eye", f"{D}/eyes/materials/{eye}.png", .04, True, (.75, .72, .70), spec=.6), 1)
-            for fo, nm, m in ((f"eyebrows/{brow}", brow, (.35, .28, .25)), ("eyelashes/eyelashes02", "eyelashes02", (.1, .08, .08))): add(nm, *B.fit(fo, nm)[:5], tex(nm, f"{D}/{fo}/{nm}.png", .6, True, m))
+            add("brow", *brows(B, targets), mat("brow", (.016, .011, .009), .55, spec=.3))
+            for fo, nm, m in (("eyelashes/eyelashes02", "eyelashes02", (.1, .08, .08)),): add(nm, *B.fit(fo, nm)[:5], tex(nm, f"{D}/{fo}/{nm}.png", .6, True, m))
             add("teeth", *B.fit("teeth/teeth_base", "teeth_base")[:5], mat("teeth", (.55, .50, .43), .25))
             if hair == "strand": H, s.hc = comb(B, hood=outfit == "hood"); k = H.shape[1]; o = strands("hair", H, .000055*np.linspace(1, .55, k)[None], hair_mat(), s.root); s.rigid["hair"] = ("head", o)
             elif hair:

@@ -67,7 +67,7 @@ class Actor:
         s.ex = []; P = s.P; keep = P.B; tg = s.tg0
         for e in ex:
             b = mh.Body({**tg, **e}); d = {}; v = b.part()[0]; d["body"] = v; d["eyes"] = b.fit("eyes/high-poly", "high-poly")[0]; d["teeth"] = b.fit("teeth/teeth_base", "teeth_base")[0]
-            for fo, nm in (("eyebrows/eyebrow003", "eyebrow003"), ("eyelashes/eyelashes02", "eyelashes02")): d[nm] = b.fit(fo, nm)[0]
+            d["brow"] = brows(b, e)[0]; d["eyelashes02"] = b.fit("eyelashes/eyelashes02", "eyelashes02")[0]
             s.ex.append(d)
         return s
     def expr(s, *w):
