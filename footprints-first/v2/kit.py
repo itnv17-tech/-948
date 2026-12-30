@@ -96,7 +96,11 @@ def emat(name, col, st=1.):
 # ------------------------------------------------------------ 기본 형태
 def box(name, c, h, mat, rot=None, bevel=.004, parent=None, seg=2):
     x, y, z = h; v = np.array([(a, b, d) for a in (-x, x) for b in (-y, y) for d in (-z, z)]); f = np.array([(0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)])
-    o = mesh(name, v, f, mat, c, rot, parent=parent, smooth=False)
+    ax = int(np.argmax(h)); q = v[f]; P = np.array([(1, 2), (1, 2), (0, 2), (0, 2), (0, 1), (0, 1)]); uv = np.zeros((6, 4, 2)); o_ = np.dot(np.asarray(c, float), [3.17, 5.71, 7.39])      # 가장 긴 쪽이 나뭇결 방향 (미터 단위)
+    for k, (a, b) in enumerate(P):
+        if ax in (a, b): w_ = b if a == ax else a; uv[k] = np.stack([q[k][:, ax]+o_ % 7, q[k][:, w_]+k*.31+o_*1.7 % 1], 1)
+        else: uv[k] = np.stack([q[k][:, a]*.12+o_ % 7, q[k][:, b]+.9+o_*1.7 % 1], 1)
+    o = mesh(name, v, f, mat, c, rot, parent=parent, smooth=False, uv=uv.reshape(-1, 2), fuv=np.arange(24).reshape(6, 4))
     if bevel: b = o.modifiers.new("b", "BEVEL"); b.width = min(bevel, min(h)*.9); b.segments = seg; b.limit_method = "NONE"; o.data.polygons.foreach_set("use_smooth", np.ones(6, bool)); w = o.modifiers.new("w", "WEIGHTED_NORMAL")
     return o
 def tube(pts, r, n=12, cap=True, closed=False):

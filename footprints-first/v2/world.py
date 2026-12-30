@@ -181,8 +181,8 @@ def glass_mat(rough=0., dirt=.0, refl=1.):
     e = n("ShaderNodeVectorMath", {0: co, 1: (.5, .5, 0)}, operation="SUBTRACT").outputs[0]; e = n("ShaderNodeSeparateXYZ", {0: n("ShaderNodeVectorMath", {0: e}, operation="ABSOLUTE").outputs[0]}); ed = n.math("MAXIMUM", e.outputs[0], e.outputs[1]); fr = n.ramp(n.math("ADD", n.math("MULTIPLY", ed, 1.25), n.math("MULTIPLY", n.noise(9, 7, .8, .8, co=co), .42)), [(.72, 0.), (.90, 1.)]); m2 = n("ShaderNodeMixShader", {0: n.math("MULTIPLY", fr, dirt), 1: mx.outputs[0], 2: d}); o = n("ShaderNodeOutputMaterial"); n.l.new(m2.outputs[0], o.inputs[0]); return m
 def window(wd, gl=None, cross=True):
     x0, x1, z0, z1 = WIN; cx, cz = (x0+x1)/2, (z0+z1)/2; t = .028
-    for c, h in (((cx, -.05, z0), ((x1-x0)/2+t, .09, t)), ((cx, -.05, z1), ((x1-x0)/2+t, .09, t)), ((x0, -.05, cz), (t, .09, (z1-z0)/2)), ((x1, -.05, cz), (t, .09, (z1-z0)/2))): box("wf", c, h, wd)
-    if cross: box("wm", (x0+(x1-x0)*.62, -.03, cz), (.014, .018, (z1-z0)/2), wd); box("wm2", (cx, -.03, z0+(z1-z0)*.74), ((x1-x0)/2, .018, .012), wd)
+    for c, h in (((cx, -.05, z0), ((x1-x0)/2+t, .09, t)), ((cx, -.05, z1), ((x1-x0)/2+t, .09, t)), ((x0, -.05, cz), (t, .09, (z1-z0)/2-t)), ((x1, -.05, cz), (t, .09, (z1-z0)/2-t))): box("wf", c, h, wd)      # 모서리에서 면이 겹치면 까만 얼룩이 됨
+    if cross: box("wm", (x0+(x1-x0)*.62, -.03, cz), (.014, .018, (z1-z0)/2), wd); box("wm2", (cx, -.03, z0+(z1-z0)*.74), ((x1-x0)/2, .015, .012), wd)
     box("sill", (cx, -.16, z0-.012), ((x1-x0)/2+.06, .07, .014), wd)
     if gl: plane("glass", (cx, -.025, cz), (x1-x0)/2, (z1-z0)/2, gl, (math.radians(90), 0, 0))
 CX0, CX1, CY, CH = -2.6, 3.0, -3.9, 2.46
