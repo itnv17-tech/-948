@@ -23,7 +23,7 @@ def S02():
 def S03():
     """그녀 뒤에서: 숲까지 곧게 이어진 한 줄"""
     sn = snow_mat(); Field(range(1, 41), boots=[(-.62, 1.15, 172, 1), (-.86, 1.62, 5, -1)]).build(sn, fine=[(-1.6, 1.6, .3, 5.5, .009)]); surround(900); day(1.3, 12, -50); screen_box((-5.2, 9.5)); A = Actor("hood"); A.place(-.80, 1.95, -.03, 183).base(arms=41, head=(-6, 3, 0)).done(); D = 11.6
-    return dict(dur=D, cam=lambda t: dict(loc=PUSH((.30, -.62, 1.66), (.18, .42, 1.60), t, D), to=PUSH((.10, 9, .62), (.0, 14, 1.05), t, D), lens=25), step=16, spp=40, fx=lambda t: dict(haze=DAYHZ, breath=[dict(p=(-.80, 2.22, 1.50), puffs=(.6, 3.4, 6.3, 9.1), size=.34, dr=(.35, -.30), col=(.20, .22, .25), k=.30)]))
+    return dict(dur=D, cam=lambda t: dict(loc=PUSH((.30, -.62, 1.66), (.18, .42, 1.60), t, D), to=PUSH((.10, 9, .62), (.0, 14, 1.05), t, D), lens=25), step=16, spp=40, fx=lambda t: dict(haze=DAYHZ, breath=[dict(p=(-.80, 2.22, 1.30), puffs=(.6, 3.4, 6.3, 9.1), size=.34, dr=(.35, -.30), col=(.20, .22, .25), k=.30)]))
 def S04():
     """수직으로 내려다본 흰 들판. 꿰맨 자국 같은 한 줄"""
     sn = snow_mat(); Field(range(1, 41), drift=1.6, boots=[(-.62, 1.15, 172, 1)]).build(sn, strip=.03); surround(1000); day(1.7, 9, -74, amb=.75); cabin_out(98, snow=sn); lamp_pole(on=False); screen_box((-5.2, 9.5)); A = Actor("hood"); A.place(-.80, 1.95, -.03, 183).base(arms=41).done(); D = 6.6
@@ -42,7 +42,7 @@ def S05():
     return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=(-1.47, -3.62, FLOOR+.105), to=(-1.10, -1.90, FLOOR+.205), lens=26, dof=1.75, fstop=4), spp=28, w=1280, fx=lambda t: dict(beam=[dict(P=s05l(t)[0], A=s05l(t)[1]-s05l(t)[0], inner=9, outer=17, k=.010, col=(1, .86, .62), far=8.)]))
 def S06():
     """눈 덮인 고갯마루의 작은 오두막"""
-    sn = snow_mat(); Field(range(1, 41), boots=[]).build(sn); surround(1100, seed=0); day(.55, 8, -78, amb=.62, sky=(.11, .145, .21)); cabin_out(0, snow=sn); lamp_pole(); screen_box((-5.2, 9.5)); light("AREA", (1.7, .06, 1.42), 16, (1, .60, .26), (1.1, .9), (1.7, 3, .6)); plane("wglow", (1.7, -.10, 1.42), .58, .48, emat("wg", (1, .55, .22), 1.8), (math.radians(90), 0, 0)); m = iron(); cyl("mast", (-2.2, -2.0, 2.4), (-2.2, -2.0, 7.2), .022, m, 10); D = 9.8
+    sn = snow_mat(); Field(range(1, 41), boots=[]).build(sn); surround(1100, seed=0); day(.55, 8, -78, amb=.62, sky=(.11, .145, .21)); cabin_out(0, snow=sn); lamp_pole(); screen_box((-5.2, 9.5)); light("AREA", (1.7, .06, 1.42), 16, (1, .60, .26), (1.1, .9), (1.7, 3, .6)); plane("wglow", (1.7, -.10, 1.42), .58, .48, emat("wg", (1, .55, .22), 1.8), (math.radians(90), 0, 0)); m = iron(); cyl("mast", (-2.2, -2.0, 2.4), (-2.2, -2.0, 7.2), .022, m, 10); D = 10.8
     return dict(dur=D, cam=lambda t: dict(loc=PUSH((-17, 33, 9.5), (-15.4, 30.5, 8.9), t, D), to=(1.5, 5.5, 1.6), lens=33), step=30, spp=40, fx=lambda t: dict(haze=((.062, .082, .120), 34, 90, .6)))
 def S07():
     """재는 사람"""
@@ -66,5 +66,9 @@ def S09():
     for x, y, r in ((-2.15, 78.4, .2), (1.95, 77.6, .15), (3.3, 80.2, .22), (-3.9, 80.6, .24), (-.95, 81.0, .08)):
         for k in range(16): a = rng.uniform(0, 6.28); z = rng.uniform(.5, 5.5); L = rng.uniform(.25, 1.1); s = np.linspace(0, 1, 8); br.append((np.stack([x+np.cos(a)*(r+s*L), y+np.sin(a)*(r+s*L), z+s*L*rng.uniform(-.5, .1)+.05*np.sin(s*7+k)], 1), .012*(1-s*.8)))
     tubes("twigs", br, bk, 5); day(1.0, 9, -74, amb=.8, sky=(.13, .165, .225)); fm = flag_mats(); [flag(i, fm) for i in range(28, 41)]; A = Actor("hood", mh.face(open_=.4, inner=.5)); D = 8.0
-    def upd(t): k = sm(5.05, 5.35, t); q = sm(5.5, 6.7, t); A.place(1.95, 70.1-.50*q, -.03, 184).walk(.62-.5*q, .5, arms=40, head=(7*sm(1.2, 2.6, t)-4*k, 2-5*k, 0)) if q > 0 else A.place(1.95, 70.1, -.03, 184).base(arms=40, head=(7*sm(1.2, 2.6, t)-4*k, 2-5*k, 0), breath=.6*math.sin(t*2.)); A.done()
-    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.10, 85.6, 1.55), (.08, 85.0, 1.55), t, D), to=(-.10, 70, 1.12), lens=50, dof=15.5, fstop=1.6), spp=24, w=1280, fx=lambda t: dict(haze=((.092, .118, .162), 40, 110, .55), breath=[dict(p=(1.95, 70.3, 1.50), puffs=(.5, 2.9, 4.6, 5.5, 6.4, 7.3), size=.30, dr=(.3, -.3), col=(.13, .15, .19), k=.35)]))
+    def upd(t):
+        k = sm(5.05, 5.35, t); q = sm(5.5, 6.7, t); H = (7*sm(1.2, 2.6, t)-4*k, 2-5*k, 0)
+        if 0 < q < 1: A.place(1.95, 70.1-.50*q, -.03, 184).walk(.62-.5*q, .5*min(1, q*5, (1-q)*5), arms=40, head=H)
+        else: A.place(1.95, 70.1-.50*q, -.03, 184).base(arms=40, head=H, breath=.6*math.sin(t*2.)).feet((-.055, 0, 0, 0), (.055, .03, 0, 0))
+        A.done()
+    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.10, 85.6, 1.55), (.08, 85.0, 1.55), t, D), to=(-.10, 70, 1.12), lens=50, dof=15.5, fstop=1.6), spp=24, w=1280, fx=lambda t: dict(haze=((.092, .118, .162), 40, 110, .55), breath=[dict(p=(1.95, 70.3, 1.27), puffs=(.5, 2.9, 4.6, 5.5, 6.4, 7.3), size=.26, dr=(.42, -.10), col=(.12, .14, .18), k=.30)]))

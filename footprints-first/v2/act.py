@@ -77,15 +77,15 @@ class Actor:
     def done(s): s.P.update(); return s
     def world(s, p): return np.array(s.root.matrix_basis@Vector(p)) if False else yawm(math.degrees(s.root.rotation_euler[2]))@np.asarray(p, float)+np.array(s.root.location)
     def local(s, p): return yawm(-math.degrees(s.root.rotation_euler[2]))@(np.asarray(p, float)-np.array(s.root.location))
-    def walk(s, ph, stride=.62, arms=38, **k):
-        """앞(-Y)으로 걷기. ph: 걸음 주기(2보)"""
-        f = []
-        for o in (0., .5):
+    def walk(s, ph, stride=.62, arms=38, width=.055, **k):
+        """앞(-Y)으로 걷기. ph: 걸음 주기(2보). width: 발을 가운데로 모으는 폭"""
+        f = []; g = min(1., stride/.35)
+        for o, sx in ((0., -1), (.5, 1)):
             p = (ph+o) % 1
             if p < .6: y = lerp(-stride*.5*1.2, stride*.5*1.2, p/.6); z = 0; a = 0 if p < .42 else (p-.42)/.18*22
             else: q = (p-.6)/.4; e = q*q*(3-2*q); y = lerp(stride*.5*1.2, -stride*.5*1.2, e); z = .10*math.sin(math.pi*q)**.8; a = 22*(1-q)**2-10*math.sin(math.pi*q)*q
-            f.append((0, y, z, a))
-        sw = math.sin(ph*2*math.pi); X = (1, 0, 0); s.base(arms, move=(.012*math.sin(ph*2*math.pi+.5), 0, -.022+.014*math.cos(ph*4*math.pi)), extra={"upperarm01.L": [((0, 1, 0), arms), (X, 13*sw)], "upperarm01.R": [((0, 1, 0), -arms), (X, -13*sw)], **k.pop("extra", {})}, **k); return s.feet(*f)
+            f.append((sx*width, y, z*g, a*g))
+        sw = math.sin(ph*2*math.pi); X = (1, 0, 0); s.base(arms, move=(.012*math.sin(ph*2*math.pi+.5), 0, -.022+.014*math.cos(ph*4*math.pi)), extra={"upperarm01.L": [((0, 1, 0), arms), (X, 13*sw*g)], "upperarm01.R": [((0, 1, 0), -arms), (X, -13*sw*g)], **k.pop("extra", {})}, **k); return s.feet(*f)
     def desk(s, h=.45, breath=0., head=(0, 12, 0), look=(0, 0), spine=10, hands=((.16, -.40, .80), (-.16, -.38, .80)), reach=True, hrot=(None, None), **k):
         """의자에 앉아 책상에 팔을 올림 (몸 좌표, -Y가 앞)"""
         dz = -(s.B.head[s.B.ix["upperleg01.L"]][2]+s.fz)+h+.085; s.base(30, head, spine, breath, (0, 0, dz), look=look, **k); s.feet((-.03, -.36, 0, 0), (.03, -.42, 0, 0), (0, -1, .6))

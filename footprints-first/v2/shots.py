@@ -22,6 +22,11 @@ def plan(q):
         for a, b in q["anim"]: k |= set(range(a, min(b, N-1)+1, q.get("astep", 1)))
         last = max(b for a, b in q["anim"]); k |= set(range(last, N, st)); return N, sorted(k), "keys"
     return N, sorted(set(list(range(0, N, st))+[N-1])), mode
+def quality(n, q, k, mode):
+    """본 렌더의 (폭, 표본 수). 잡음 제거와 빛 트리 덕분에 적은 표본으로 충분함 (t_q.py로 확인)"""
+    if n == "S03": return 1600, 24
+    if mode == "still": return 1920, 40
+    return (1280, 6) if k > 26 else (1600, 12) if k > 6 else (1600, 20)
 def held(p):
     """다른 프로세스가 지금 그리고 있는 프레임인지. 죽은 프로세스의 잠금은 무시"""
     try: pid = int(open(p).read() or 0)
@@ -39,11 +44,11 @@ if __name__ == "__main__":
             (q.get("upd") or (lambda t: 0))(t); setcam(cam(t)); f = f"{SP}/rt/{n}_{j}"; os.makedirs(f"{SP}/rt", exist_ok=True); render(f, 768, int(os.environ.get("SPP", "14")), passes=("z",)); im, z = look.read(f+".exr", True); import cv2; im = comp.effects(comp.up(im), z, pr(cam(t)), (q.get("fx") or (lambda t: {}))(t), t); cv2.imwrite(f+".png", cv2.resize(look.grade(im, **post.LOOK.get(n, post.LOOK["*"])), (960, 402), interpolation=cv2.INTER_AREA)[..., ::-1]); print(n, t, "s", round(time.time()-t0, 1))
         sys.exit()
     d = f"{SP}/r/{n}"; os.makedirs(d, exist_ok=True); json.dump(dict(frames=N, mode="states" if mode == "still" else mode, keys=ks, cams=[pr(cam(i/24)) for i in range(N)], fx=[js((q.get("fx") or (lambda t: {}))(i/24)) for i in range(N)], cuts=list(q.get("cuts", [])), flow=q.get("flow", True), ea=q.get("ea", 1.), z=True), open(f"{d}/meta.json", "w")); T = time.time(); c = 0
-    only = [int(a) for a in os.environ.get("ONLY", "").split(",") if a]
+    only = [int(a) for a in os.environ.get("ONLY", "").split(",") if a]; w, spp = quality(n, q, len(ks), mode); w = int(os.environ.get("RW", w)); spp = int(os.environ.get("SPP", spp))
     for i in (only or ks):
         f = f"{d}/{i:04d}"
         if os.path.exists(f+".exr") and not only: continue
         if held(f+".lock"): continue
         open(f+".lock", "w").write(str(os.getpid()))
         if mode == "states" and i: reset(); q = ALL[n](ks.index(i)); cam = q["cam"]
-        (q.get("upd") or (lambda t: 0))(i/24); setcam(cam(i/24)); render(f+"_", q.get("w", 1600), q.get("spp", 48), passes=("z",)); os.replace(f+"_.exr", f+".exr"); os.remove(f+".lock"); c += 1; print(n, i, "/", N, round((time.time()-T)/c, 1), "s/frame", flush=True)
+        (q.get("upd") or (lambda t: 0))(i/24); setcam(cam(i/24)); C = scene().cycles; C.adaptive_min_samples = min(8, spp); C.adaptive_threshold = .05; C.denoising_prefilter = "FAST"; C.denoising_quality = "BALANCED"; render(f+"_", w, spp, passes=("z",)); os.replace(f+"_.exr", f+".exr"); os.remove(f+".lock"); c += 1; print(n, i, "/", N, round((time.time()-T)/c, 1), "s/frame", flush=True)

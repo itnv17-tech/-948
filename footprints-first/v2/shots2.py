@@ -28,23 +28,23 @@ def S11():
     return dict(dur=6.4, mode="loop", period=P, upd=upd, cam=lambda t: dict(loc=(1.98, -.80, z+.40), to=(2.285, -.385, z+.075), lens=42, dof=(2.25, -.40, z+.09), fstop=2.8), spp=40, w=1440)
 def master(h, m, n, tree=None, alone=False, pages=("log_l", "log_r"), head=(0, 4, 0), moon=.022, **k):
     """창문 너머의 깃발 줄. 같은 구도로 여러 번 돌아온다"""
-    room(time_=(h, m, 0), hang=5, pages=pages, rec=(0, .5, False)); night(moon=moon, amb=1.6); field(n); tree_like(*(tree or (.02, print_pos(n)[1]-.85))); return None if alone else woman_desk(head=head, **k)
+    room(time_=(h, m, 0), hang=5, pages=pages, rec=(0, .5, False)); night(moon=moon, amb=1.6); field(n); tree_like(*(tree or (.02, print_pos(n)[1]-.85)), fat=1.7); return None if alone else woman_desk(head=head, **k)
 MC = dict(loc=(2.06, -1.98, 1.50), to=(.47, 8, 1.02), lens=31, dof=12., fstop=4.)
-MC2 = (2.03, -1.80, 1.49); NHZ = ((.0060, .0100, .0210), 26, 24, .9)
+MC2 = (2.03, -1.80, 1.49); NHZ = ((.0060, .0100, .0210), 26, 30, .82)
 def S12():
     """아홉 시"""
     master(21, 0, 36, (-1.80, 61.6)); D = 4.6; return dict(dur=D, cam=lambda t: dict(MC, loc=PUSH(MC["loc"], MC2, t, D)), step=28, spp=64, fx=lambda t: dict(haze=NHZ))
 def beamset(y, x=.35, r=1.35, power=5200.):
     """관측소 탐조등: 오두막 쪽에서 낮게 비춤"""
     p = V(x+11., y-10, 6.4); return light("SPOT", p, power, (1, .97, .90), .05, (x, y, 0), spot_size=2*math.atan(r/np.linalg.norm(p-V(x, y, 0))), spot_blend=.22)
-def tree_like(x, y, seed=4):
-    """빛 가장자리에 선, 죽은 나무처럼 보이는 것. 늘어진 잔가지가 손가락처럼 다섯"""
+def tree_like(x, y, seed=4, fat=1.):
+    """빛 가장자리에 선, 죽은 나무처럼 보이는 것. 늘어진 잔가지가 손가락처럼 다섯. fat: 멀리서도 읽히게 굵기 배율"""
     r = np.random.default_rng(seed); bk = tree_mats(.45)[0]; z = np.linspace(-.15, 3.5, 40); P = lambda q: V(x+.05*math.sin(q*1.3+.4)+.03*math.sin(q*3.1), y+.04*math.sin(q*1.1), q); it = [(np.array([P(q) for q in z]), .068+.075*np.exp(-np.clip(z, 0, 9)*5)-.008*z+.008*np.sin(z*9)*np.sin(z*3.7))]
     for zz, a, L, dr in ((2.35, .3, .75, .25), (1.62, 2.9, .62, .55), (1.95, 1.9, .5, .1)): s = np.linspace(0, 1, 10); it.append((np.array([P(zz)+V(math.cos(a)*q*L, math.sin(a)*q*L, .10*q-dr*2.2*q*q*L) for q in s]), .020*(1-s*.75)))
     e = it[2][0][-1]; s = np.linspace(0, 1, 7)
     for k in range(5): it.append((np.array([e+V((k-2)*.022*q**.7+.01*math.sin(k*2+q*3), .01*k, -(.30+.05*math.sin(k*1.7))*q) for q in s]), .0062*(1-s*.7)))
     for k in range(9): a = r.uniform(0, 6.28); zz = r.uniform(.8, 3.2); L = r.uniform(.05, .22); it.append((np.array([P(zz), P(zz)+V(math.cos(a)*L, math.sin(a)*L, r.uniform(-.1, .05))]), np.array([.012, .004])))
-    return tubes("deadtree", it, bk, 14)
+    return tubes("deadtree", [(p, r_*fat) for p, r_ in it], bk, 14)
 def S12b():
     """쌍안경: 맨 끝 깃발 넷 옆에는 아무것도 없다. 빛 가장자리에 가느다란 나무"""
     night(lamp=False, amb=1.3); field(36, fine=[(-.8, 2.7, 57, 72, .012)], refl=0, hole=1.); tree_like(-1.80, 61.6); L = beamset(66.4, r=2.0, power=9000.); D = 8.6; Y = lambda t: 66.4-(66.4-61.9)*sm(3.6, 6.8, t)
@@ -96,11 +96,11 @@ def flash(P=170., size=26, blend=.55): l = light("SPOT", (0, 0, 1), P, (1, .88, 
 def aimlight(l, p, tg): l.location = p; l.rotation_euler = Vector(V(*tg)-V(*p)).to_track_quat("-Z", "Y").to_euler()
 def S16():
     """깃발을 따라 어둠 쪽으로. 앞에 서 있는 나무"""
-    night(moon=.016); field(12, fine=[(-.8, .8, 9, 17.5, .012)]); tree_like(.0, 20.2); A = Actor("hood"); L = flash(260, 24); D = 7.8; v = .80; y0 = 6.6
+    night(moon=.016); field(12, fine=[(-.8, .8, 9, 17.5, .012)]); tree_like(-.10, 20.2, fat=1.45); A = Actor("hood"); L = flash(260, 24); D = 7.8; v = .80; y0 = 6.6
     def fl(t): d = t*v; return V(1.26, y0+d+.56, .985), V(lerp(.6, .1, .5+.5*math.sin(t*1.1)), y0+d+3.4+.5*math.sin(t*.7), 0)
     def upd(t):
         d = t*v; A.place(1.02, y0+d, -.035, 180).walk((d/1.24) % 1, .62, head=(-7+5*math.sin(t*.8), 4, 0)); A.reach("R", V(-.24, -.42, 1.0-A.fz), (-1, .8, -.6), mh.rot((1, 0, 0), -70)); A.done(); aimlight(L, *fl(t))
-    return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=(1.55+.03*math.sin(t*2.6), y0-3.1+t*v*.93, 1.78+.02*math.sin(t*5.2)), to=(.50, y0+7+t*v*.95, 1.0), lens=30, dof=3.2, fstop=2.8), spp=22, w=1280, fx=lambda t: dict(haze=NHZ, beam=[dict(P=fl(t)[0], A=fl(t)[1]-fl(t)[0], inner=5, outer=12, k=.0035, far=16.)], breath=[dict(p=(1.02, y0+t*v+.20, 1.50), puffs=(.3, 1.9, 3.4, 4.9, 6.3, 7.5), size=.40, dr=(-.5, -.25), col=(.040, .046, .056), k=.35)]))
+    return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=(.12+.03*math.sin(t*2.6), y0-2.9+t*v*.93, 1.62+.02*math.sin(t*5.2)), to=(.50, y0+7+t*v*.95, 1.12), lens=30, dof=3.2, fstop=2.8), spp=22, w=1280, fx=lambda t: dict(haze=((.0060, .0100, .0210), 24, 36, .72), beam=[dict(P=fl(t)[0], A=fl(t)[1]-fl(t)[0], inner=5, outer=12, k=.0035, far=16.)], breath=[dict(p=(1.02, y0+t*v+.20, 1.29), puffs=(.3, 1.9, 3.4, 4.9, 6.3, 7.5), size=.40, dr=(-.5, -.25), col=(.040, .046, .056), k=.35)]))
 EYE = (.36, 15.7, 1.52)
 def S18():
     """나무가 아니다"""
@@ -126,5 +126,5 @@ def S20(n=11):
     return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=eye+V(.012*math.sin(t*2.9), -.14*sm(.1, .6, t), .010*math.sin(t*3.7+1)), to=(f1[0]+.22, f1[1]+.42, .22), lens=36, dof=2.1, fstop=2.8), spp=24, w=1280)
 def S21():
     """뒤꿈치가 이쪽을 향해 있다"""
-    night(amb=.4); field(11, fine=[(-.9, 1.4, 16.4, 21.5, .006)], boots=False, close=True); stand(11, .8); f1 = print_pos(10); L = flash(150, 30, .6); aimlight(L, (f1[0]+1.25, f1[1]-1.55, .95), (f1[0]+.03, f1[1]+.05, .0)); D = 6.4
+    night(amb=.4); field(11, fine=[(-.9, 1.4, 16.4, 21.5, .006)], boots=False, close=True); stand(11, .42); f1 = print_pos(10); L = flash(150, 30, .6); aimlight(L, (f1[0]+1.25, f1[1]-1.55, .95), (f1[0]+.03, f1[1]+.05, .0)); D = 6.4
     return dict(dur=D, cam=lambda t: dict(loc=PUSH((f1[0]+.40, f1[1]-.80, .80), (f1[0]+.43, f1[1]-.95, .82), t, D), to=(f1[0]+.05, f1[1]+.16, .02), lens=36, dof=(f1[0], f1[1]+.05, .0), fstop=2.8), step=38, spp=72)

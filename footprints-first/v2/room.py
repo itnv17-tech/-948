@@ -94,8 +94,8 @@ def room(pages=("log_l", "log_blank"), time_=(21, 0, 0), dk=1., bolt=1., ang=0.,
     def fb(a, b, c, d): box("ins", ((a+b)/2, yb, (c+d)/2), ((b-a)/2, q, (d-c)/2), ins, bevel=0)
     fb(CX0, D0-.05, -.2, CH+.1); fb(D0-.05, D1+.05, DH+.02, CH+.1); fb(D1+.05, WIN[0], -.2, CH+.1); fb(WIN[1], CX1, -.2, CH+.1); fb(WIN[0], WIN[1], -.2, WIN[2]); fb(WIN[0], WIN[1], WIN[3], CH+.1); mx, my = (CX0+CX1)/2, CY/2
     box("ins", (mx, CY-.02, 1.2), ((CX1-CX0)/2+.1, q, 1.5), ins, bevel=0); [box("ins", (x, my, 1.2), (q, -CY/2+.1, 1.5), ins, bevel=0) for x in (CX0-.03, CX1+.03)]; box("ins", (mx, my, CH+.06), ((CX1-CX0)/2+.1, -CY/2+.1, q), ins, bevel=0); box("ins", (mx, my-.03, FLOOR-.05), ((CX1-CX0)/2+.1, -CY/2, q), ins, bevel=0)
-    for x in (D0-.055, D1+.055): box("cas", (x, -.075, FLOOR+DH/2-.05), (.05, .014, DH/2+.02), wl); box("jmb", (x+(.03 if x < 0 else -.03), .0, FLOOR+DH/2-.05), (.022, .075, DH/2), wl)
-    box("casT", (0, -.075, DH+.035), (.56, .014, .055), wl); dr = door(ang, wl, ir, bolt); box("keep", (D1+.055, -.115, FLOOR+1.02), (.030, .020, .024), ir); window(wl, glass_mat(dirt=dirt) if glass else None)
+    for x in (D0-.055, D1+.055): box("cas", (x, -.075, (FLOOR+DH-.022)/2), (.05, .014, (DH-.022-FLOOR)/2), wl); box("jmb", (x+(.03 if x < 0 else -.03), .0, FLOOR+DH/2-.05), (.022, .075, DH/2), wl)
+    box("casT", (0, -.077, DH+.035), (.56, .015, .055), wl); dr = door(ang, wl, ir, bolt); box("keep", (D1+.055, -.115, FLOOR+1.02), (.030, .020, .024), ir); window(wl, glass_mat(dirt=dirt) if glass else None)
     x0, x1, y0, y1, z = DESK; dw = wood("deskw", (.030, .015, .008), (.15, .078, .036), .36, .35); planks("dtop", (x0, y0, z-.03), (1, 0, 0), (0, 1, 0), x1-x0, y1-y0, dw, .175, .03, .002, 27, lens=(5, 6)); box("apr", ((x0+x1)/2, y0+.05, z-.09), ((x1-x0)/2-.04, .010, .055), dw); [box("dlg", (x, y, FLOOR+(z-FLOOR-.03)/2), (.028, .028, (z-FLOOR-.03)/2), dw) for x in (x0+.06, x1-.06) for y in (y0+.06, y1-.05)]
     clock(*time_)
     if hang: lantern(power=hang)

@@ -124,9 +124,12 @@ def planks(name, o, u, v, W, H, m, pw=.16, th=.022, gap=.004, seed=0, holes=(), 
             P = [V(*o)+u*x+v*(y+p[0])+n*(p[1]+dz) for x in e for p in pr]; i = np.arange(6)+off; F_ = [[i[j], i[j]+6, i[(j+1) % 6]+6, i[(j+1) % 6]] for j in range(6)]+[list(i[::-1]), list(i+6)]; Vv += P; Ff += [q[::-1] for q in F_]; T += [t]*12; UV += [(x+t*40, y+p[0]+t*13) for x in e for p in pr]; off += 12
         y += h; k += 1
     return mesh(name, np.array(Vv), Ff, m, smooth=False, uv=np.array(UV), attrs={"tone": T}, parent=parent)
+FASTWOOD = os.path.exists(f"{SP}/tex/wood.exr") and not os.environ.get("SLOWWOOD")
 def wood(name, dark=(.030, .019, .012), lite=(.14, .088, .050), rough=.62, wear=.3, frost=0.):
     def b(n, p):
-        co = n.uv(); t = n("ShaderNodeAttribute", attribute_name="tone").outputs["Fac"]; g = n.noise(1., 6, .62, 1.2, co=n.map(co, (2.2, 46, 1))); f = n.noise(1., 4, .7, co=n.map(co, (14, 260, 1))); kn = n.noise(1., 2, .5, co=n.map(co, (1.1, 9, 1))); v = n.math("ADD", n.math("MULTIPLY", g, .62), n.math("ADD", n.math("MULTIPLY", f, .22), n.math("MULTIPLY", kn, .26)))
+        co = n.uv(); t = n("ShaderNodeAttribute", attribute_name="tone").outputs["Fac"]
+        if FASTWOOD: q = n("ShaderNodeSeparateColor", {"Color": n.img(f"{SP}/tex/wood.exr", n.map(co, (1/8., 1/2., 1)), "REPEAT", True).outputs[0]}).outputs; g, v = q[0], q[1]                    # tile.py에서 구운 같은 무늬
+        else: g = n.noise(1., 6, .62, 1.2, co=n.map(co, (2.2, 46, 1))); f = n.noise(1., 4, .7, co=n.map(co, (14, 260, 1))); kn = n.noise(1., 2, .5, co=n.map(co, (1.1, 9, 1))); v = n.math("ADD", n.math("MULTIPLY", g, .62), n.math("ADD", n.math("MULTIPLY", f, .22), n.math("MULTIPLY", kn, .26)))
         c = n.ramp(v, [(.36, dark), (.56, tuple((a+b_)/2 for a, b_ in zip(dark, lite))), (.72, lite)]); c = n.mix(1., c, n.ramp(t, [(0, .55), (1, 1.25)]), "MULTIPLY"); gr = n.noise(3.2, 4, .6, co=n.obj()); c = n.mix(n.math("MULTIPLY", n.ramp(gr, [(.45, 0.), (.75, 1.)]), wear), c, tuple(a*.5 for a in dark))
         if frost: fr = n.math("MULTIPLY", n.ramp(n.noise(5, 6, .75, co=n.obj()), [(.48, 0.), (.68, 1.)]), frost); c = n.mix(fr, c, (.6, .66, .74))
         n.set(p, "Base Color", c); n.set(p, "Roughness", n.math("ADD", rough-.1, n.math("MULTIPLY", g, .25))); n.set(p, "Normal", n.bump(v, .55, .004))
