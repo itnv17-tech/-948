@@ -201,8 +201,8 @@ def haze(im, D, fx):
     if a.shape != im.shape[:2]: a = np.clip(cv2.resize(a, (im.shape[1], im.shape[0]), interpolation=cv2.INTER_CUBIC), 0, 1)
     a = a[..., None]; return im*(1-a)+np.array(col, np.float32)*a
 def near(im, D, d, s):
-    """d(m)보다 가까운 전경을 더 흐리게 (앞을 가리는 나무 뒤에 숨어 보는 느낌)"""
-    m = (cv2.medianBlur(np.minimum(D, 500.).astype(np.float32), 5) < d).astype(np.float32); m = cv2.resize(m, (im.shape[1], im.shape[0]), interpolation=cv2.INTER_LINEAR); m = cv2.dilate(m, np.ones((5, 5), np.uint8)); G = lambda x: cv2.GaussianBlur(x, (0, 0), s); b = im*(1-m)[..., None]; w = G(1-m); al = G(m); k = np.clip(al*7-.05, 0, 1)[..., None]; bg = im*(1-k)+G(b)/np.maximum(w, 1e-3)[..., None]*k; fg = G(im*m[..., None])/np.maximum(al, 1e-3)[..., None]; al = al[..., None]; return bg*(1-al)+fg*al
+    """d(m)보다 가까운 전경을 더 흐리게 (앞을 가리는 나무 뒤에 숨어 보는 느낌). 화소 하나 굵기의 잔가지도 빠지지 않게 깊이를 뭉개지 않고 넓혀서 씀"""
+    m = (D < d).astype(np.uint8); m = cv2.resize(m, (im.shape[1], im.shape[0]), interpolation=cv2.INTER_NEAREST); m = cv2.dilate(m, np.ones((7, 7), np.uint8)).astype(np.float32); G = lambda x: cv2.GaussianBlur(x, (0, 0), s); b = im*(1-m)[..., None]; w = G(1-m); al = G(m); k = np.clip(al*7-.05, 0, 1)[..., None]; bg = im*(1-k)+G(b)/np.maximum(w, 1e-3)[..., None]*k; fg = G(im*m[..., None])/np.maximum(al, 1e-3)[..., None]; al = al[..., None]; return bg*(1-al)+fg*al
 def beams(im, D, cam, fx):
     for b in fx.get("beam", []): im = im+beam(D, cam, b["P"], b.get("A"), b.get("inner", 8), b.get("outer", 14), b.get("k", .002), b.get("col", (1, .88, .66)), b.get("far", 40.))
     return im
