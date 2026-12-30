@@ -11,6 +11,8 @@ def js(x):
     if isinstance(x, (list, tuple, np.ndarray)): return [js(v) for v in x]
     return x if isinstance(x, (str, bool)) or x is None else float(x) if not isinstance(x, (int, np.integer)) else int(x)
 def plan(q):
+    N, k, mode = plan_(q); return N, sorted(set(k) | set(q.get("more", []))), mode      # more: 카메라 바로 앞을 무언가 지나는 구간에 더 넣는 키프레임
+def plan_(q):
     N = int(round(q["dur"]*24)); mode = q.get("mode", "keys"); st = q.get("step", 24)
     if mode == "still": return N, [0], mode
     if "segs" in q:                        # 움직임이 있는 구간은 촘촘히, 가만히 있는 구간은 성기게 [(시작 초, 끝 초, 간격)]

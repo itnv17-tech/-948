@@ -76,11 +76,13 @@ def dense(c, z):
         h, w = z.shape; n = (w*2, h*2); near2 = lambda x: cv2.resize(x, n, interpolation=cv2.INTER_NEAREST)
         _dn[k] = (lim(cv2.resize(c, n, interpolation=cv2.INTER_LANCZOS4), c), near2(z), near2(np.where(clean(z) > .5, 1, .02).astype(np.float32)), near2(clean(z)), near2(slope(z)), c, z)
     return _dn[k][:5]
-def heal(im, D, bad):
-    """두 키프레임 모두에서 앞 물체에 가려졌던 배경: 옆의 같은 거리 배경색으로 메움 (앞 물체의 잔상이 남지 않게). 덩어리만 다룸"""
-    b = cv2.morphologyEx(bad.astype(np.uint8), cv2.MORPH_OPEN, K3)
+HEAL = [0]
+def heal(im, D, bad, pure=True):
+    """두 키프레임 모두에서 앞 물체에 가려졌던 배경: 옆의 같은 거리 배경색으로 메움 (앞 물체의 잔상이 남지 않게). 덩어리만 다룸.
+    가까이에 뚜렷이 더 앞선 물체가 있을 때만 (모자 털처럼 깊이가 자잘하게 들쭉날쭉한 것은 가림이 아님). pure: 앞 물체의 색이 섞이지 않은 화소만 재료로 씀"""
+    HEAL[0] = 0; b = cv2.morphologyEx((bad & (cv2.erode(D, np.ones((61, 61), np.uint8)) < D*.72)).astype(np.uint8), cv2.MORPH_OPEN, K3)
     if not b.any(): return im
-    far = cv2.dilate(D, np.ones((25, 25), np.uint8)); bg = D > far*.6; bad = (cv2.dilate(b, np.ones((5, 5), np.uint8)) > 0) & bg; ok = (~bad & bg).astype(np.float32); w1 = cv2.GaussianBlur(ok, (0, 0), 6)
+    far = cv2.dilate(D, np.ones((25, 25), np.uint8)); bg = D > far*.6; bad = (cv2.dilate(b, np.ones((5, 5), np.uint8)) > 0) & bg; ok = (~bad & bg & pure).astype(np.float32); HEAL[0] = int(bad.sum()); w1 = cv2.GaussianBlur(ok, (0, 0), 6)
     f1 = cv2.GaussianBlur(im*ok[..., None], (0, 0), 6)/np.maximum(w1, 1e-4)[..., None]; k = (cv2.GaussianBlur((bad & (w1 > .01)).astype(np.float32), (0, 0), .8)*bg)[..., None]; return im*(1-k)+f1*k
 def reproject(keys, cam):
     """keys: [(색, 깊이, 카메라, 무게)] -> 목표 카메라의 그림과 깊이"""
@@ -91,7 +93,7 @@ def reproject(keys, cam):
     D = D.astype(np.float32)
     for (c, z, k, w) in keys: la, Ra, fa = cammat(k); o, g, q = _fetch(D, *dense(c, z), fa, Ra, la, fb, Rb, lb); seen = np.maximum(seen, q); g = cv2.GaussianBlur(g, (0, 0), .8)*w+1e-7; acc = acc+o*g[..., None]; ws = ws+g
     bad = hole | ((seen < .5) & (cv2.erode(clean(D), np.ones((7, 7), np.uint8)) > .5))      # 뒤쪽: 앞 물체의 색이 섞인 픽셀밖에 못 구했는데 지금은 앞 물체 옆이 아닌 곳
-    return heal((acc/ws[..., None]).astype(np.float32), D, bad), D
+    return heal((acc/ws[..., None]).astype(np.float32), D, bad, seen > .5), D
 def up(x): return lim(cv2.resize(x, (W, H), interpolation=cv2.INTER_CUBIC), x) if x.shape[:2] != (H, W) else x
 def sharp(x, k=.35, s=1.1): x = x.astype(np.float32); return lim(x+(x-cv2.GaussianBlur(x, (0, 0), s))*k, x)
 _dis = None

@@ -56,7 +56,7 @@ def S07b():
 def S08():
     """붉은 깃발의 줄을 따라 앞으로"""
     sn = snow_mat(); Field(range(1, 41), boots=her_boots()).build(sn, fine=[(-.8, 2.4, 2.2, 13, .012)]); surround(900, hi=True); day(1.0, 9, -74, amb=.8, sky=(.13, .165, .225)); fm = flag_mats(); [flag(i, fm, wave=.25, t=i*.7) for i in range(1, 41)]; D = 7.0
-    return dict(dur=D, cam=lambda t: dict(loc=PUSH((-.62, 2.6, .92), (-.50, 5.6, .98), t, D), to=PUSH((.62, 13, .55), (.35, 20, .72), t, D), lens=27, dof=6., fstop=4), step=6, spp=32, fx=lambda t: dict(haze=((.092, .118, .162), 26, 110, .62)))
+    return dict(dur=D, cam=lambda t: dict(loc=PUSH((-.62, 2.6, .92), (-.50, 5.6, .98), t, D), to=PUSH((.62, 13, .55), (.35, 20, .72), t, D), lens=27, dof=6., fstop=4), step=6, more=(74, 76, 80, 82, 86, 88), spp=32, fx=lambda t: dict(haze=((.092, .118, .162), 26, 110, .62)))
 def S09():
     """숲 안쪽에서 그녀를 본다"""
     sn = snow_mat(); F = Field(range(26, 41), boots=her_boots(78, 109)).build(sn, ys=(40, 80.)); dk = tree_mats(.8); surround(800, seed=0, hi=True, avoid=[(.1, y_, 2.2) for y_ in range(79, 89, 2)]+[(-2.2, 78.4, 1.6), (1.95, 77.6, 1.6), (3.0, 76.4, 3.0), (-3.9, 80.6, 1.8), (3.3, 80.2, 1.8)]); rng = np.random.default_rng(5); bk = dk[0]
