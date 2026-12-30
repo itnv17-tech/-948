@@ -13,8 +13,9 @@ def clip(i, a=0., b=None, g=.2, lo=None, hi=None, r=1., fi=.004, fo=.05, m=True)
 def amb(i, d, a=0., b=None, g=.03, lo=None, hi=None, seed=0, r=1., xf=1.2, fi=.6, fo=.6):
     """배경음을 이어 붙여 d초로. g: 평균 세기"""
     x = load(W(i))[n_(a):n_(b) if b else None]; x = rs(x, r) if r != 1 else x; X = min(n_(xf), len(x)//3); n = n_(d); o = np.zeros((n+len(x)+X, 2)); i = 0; w = np.sqrt(np.linspace(0, 1, X))[:, None]; q = x.copy(); q[:X] *= w; q[-X:] *= w[::-1]
-    while i < n: o[i:i+len(q)] += q; i += len(q)-X
-    o = o[:n]; o = filt(o, lo, hi) if lo or hi else o; return fade(o*(g/rms(o)), fi, fo)
+    k0 = int(rng.integers(0, max(1, len(q)-X))); L_ = n+k0; o = np.zeros((L_+len(x)+X, 2))                # 볼 때마다 다른 자리에서 시작 (같은 소리가 반복되지 않게)
+    while i < L_: o[i:i+len(q)] += q; i += len(q)-X
+    o = o[k0:k0+n]; o = filt(o, lo, hi) if lo or hi else o; return fade(o*(g/rms(o)), fi, fo)
 def span(bus, s0, a, s1, b, fn, **k): t0 = at(s0, a); t1 = at(s1, b); bus.put(t0, fn(t1-t0), **k)
 # ---------------- 발소리
 STEP = [("382275", .61, 1.02), ("382275", 2.41, 2.76), ("382275", 3.65, 3.91), ("382275", 4.28, 4.72), ("382275", 5.42, 5.94), ("382275", 6.68, 7.16), ("382275", 7.33, 7.83), ("382275", 8.53, 8.96)]

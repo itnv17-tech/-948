@@ -24,9 +24,8 @@ def plan(q):
     return N, sorted(set(list(range(0, N, st))+[N-1])), mode
 def quality(n, q, k, mode):
     """본 렌더의 (폭, 표본 수). 잡음 제거와 빛 트리 덕분에 적은 표본으로 충분함 (t_q.py로 확인)"""
-    if n == "S03": return 1600, 24
-    if mode == "still": return 1920, 40
-    return (1280, 6) if k > 26 else (1600, 12) if k > 6 else (1600, 20)
+    if mode == "still": return 1920, 32
+    return (1280, 5 if n in ("S19", "S25", "S30", "S33") else 4) if k > 26 else (1600, 10) if k > 6 else (1600, 16)
 def held(p):
     """다른 프로세스가 지금 그리고 있는 프레임인지. 죽은 프로세스의 잠금은 무시"""
     try: pid = int(open(p).read() or 0)

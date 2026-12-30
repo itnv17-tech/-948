@@ -96,7 +96,7 @@ def hold(inst, m, d, v=.4, a=.5, r=1., seed=None, glide=None, vib=0.):
     return fade(x, a, r)*.1
 def hit(inst, m, v=.5, k=0, d=None):
     """짧은 음 (피치카토, 스피카토, 하프, 글로켄)"""
-    p, pm, c, _ = pick(inst, m, v, k); x = load(p); e = np.abs(x).max(1); on = np.argmax(e > e.max()*.06); x = rs(x[max(0, on-60):], 2**((m-pm-c)/12)); x = x/np.abs(x).max()*.5; return fade(x[:n_(d)] if d else x, .0008, .15)
+    p, pm, c, _ = pick(inst, m, v, k); x = load(p); e = np.abs(x).max(1); on = np.argmax(e > e.max()*.06); x = rs(x[max(0, on-(260 if inst == 'pn' else 60)):], 2**((m-pm-c)/12)); x = x/np.abs(x).max()*.5; return fade(x[:n_(d)] if d else x, .004 if inst == 'pn' else .0008, .15)
 def chord(inst, ms, d, v=.4, a=.8, r=1.2, spread=.7, **k):
     o = 0
     for i, m in enumerate(ms): q = 0 if len(ms) == 1 else (i/(len(ms)-1)*2-1)*spread; o = o+pan(hold(inst, m, d, v, a, r, **k), q)

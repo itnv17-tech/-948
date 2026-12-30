@@ -40,18 +40,35 @@ def _fetch(D, c, z, e, fa, Ra, la, fb, Rb, lb):
             if u < -1 or v < -1 or u > w or v > h: continue
             u = min(max(u, 0.), w-1.001); v = min(max(v, 0.), h-1.001); x0 = int(u); y0 = int(v); a = u-x0; b = v-y0; zz = min(z[y0, x0], z[y0, x0+1], z[y0+1, x0], z[y0+1, x0+1]); zm = max(z[y0, x0], z[y0, x0+1], z[y0+1, x0], z[y0+1, x0+1]); g = 1. if (qz > zz*.985-.02 and qz < zm*1.015+.02) else .004
             g *= min(e[y0, x0], e[y0, x0+1], e[y0+1, x0], e[y0+1, x0+1])
-            for k in range(3): o[j, i, k] = (c[y0, x0, k]*(1-a)+c[y0, x0+1, k]*a)*(1-b)+(c[y0+1, x0, k]*(1-a)+c[y0+1, x0+1, k]*a)*b
+            if 0 < x0 < w-2 and 0 < y0 < h-2 and g > .5:                 # 삼차 보간: 이동량에 따라 흐려졌다 선명해졌다 하지 않게
+                for k in range(3):
+                    v_ = 0.; lo = 1e9; hi = -1e9
+                    for m in range(-1, 3):
+                        by = abs(b-m); wy = (1.5*by-2.5)*by*by+1. if by < 1 else ((-.5*by+2.5)*by-4.)*by+2.; r_ = 0.
+                        for n in range(-1, 3): ax = abs(a-n); wx = (1.5*ax-2.5)*ax*ax+1. if ax < 1 else ((-.5*ax+2.5)*ax-4.)*ax+2.; q_ = c[y0+m, x0+n, k]; r_ += q_*wx; lo = min(lo, q_); hi = max(hi, q_)
+                        v_ += r_*wy
+                    o[j, i, k] = min(max(v_, lo), hi)
+            else:
+                for k in range(3): o[j, i, k] = (c[y0, x0, k]*(1-a)+c[y0, x0+1, k]*a)*(1-b)+(c[y0+1, x0, k]*(1-a)+c[y0+1, x0+1, k]*a)*b
             wt[j, i] = g
     return o, wt
 def edges(z):
     """앞 물체의 가장자리에 붙은 배경 픽셀은 색이 섞여 있으므로 무게를 낮춤"""
     m = cv2.erode(z, np.ones((5, 5), np.uint8)); return np.where(z > m*1.07+.02, .02, 1.).astype(np.float32)
+_dn = {}
+def dense(c, z):
+    """원본을 2배로 촘촘하게 해 두고 읽음: 이동량이 화소의 어디에 걸리든 선명도가 같음"""
+    k = (id(c), id(z))
+    if k not in _dn:
+        while len(_dn) > 2: _dn.pop(next(iter(_dn)))
+        h, w = z.shape; n = (w*2, h*2); _dn[k] = (np.maximum(cv2.resize(c, n, interpolation=cv2.INTER_LANCZOS4), 0), cv2.resize(z, n, interpolation=cv2.INTER_NEAREST), cv2.resize(edges(z), n, interpolation=cv2.INTER_NEAREST), c, z)
+    return _dn[k][:3]
 def reproject(keys, cam):
     """keys: [(색, 깊이, 카메라, 무게)] -> 목표 카메라의 그림과 깊이"""
     lb, Rb, fb = cammat(cam); acc = 0; ws = 1e-9; Ds = []
     for c, z, k, w in keys: la, Ra, fa = cammat(k); Ds.append(_splat(z, fa, Ra, la, fb, Rb, lb, W, H))
     D = np.minimum.reduce(Ds); m = cv2.erode(D, np.ones((3, 3), np.uint8)); D = np.where(D > 1e8, m, D); D = np.where(D > 1e8, 1500., D).astype(np.float32)
-    for (c, z, k, w) in keys: la, Ra, fa = cammat(k); o, g = _fetch(D, c, z, edges(z), fa, Ra, la, fb, Rb, lb); g = cv2.GaussianBlur(g, (0, 0), .8)*w+1e-7; acc = acc+o*g[..., None]; ws = ws+g
+    for (c, z, k, w) in keys: la, Ra, fa = cammat(k); o, g = _fetch(D, *dense(c, z), fa, Ra, la, fb, Rb, lb); g = cv2.GaussianBlur(g, (0, 0), .8)*w+1e-7; acc = acc+o*g[..., None]; ws = ws+g
     return acc/ws[..., None], D
 def up(x): return cv2.resize(x, (W, H), interpolation=cv2.INTER_CUBIC) if x.shape[:2] != (H, W) else x
 def sharp(x, k=.35, s=1.1): return np.maximum(x+(x-cv2.GaussianBlur(x, (0, 0), s))*k, 0)
@@ -60,7 +77,7 @@ def flowmix(a, b, t, ea=1.):
     """두 렌더 사이를 광류로 잇기 (12 -> 24fps)"""
     global _dis
     if _dis is None: _dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
-    g = lambda x: (np.clip(look.tone(x*ea).mean(2), 0, 1)**.45*255).astype(np.uint8); sc = .5; A = cv2.resize(g(a), None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA); B = cv2.resize(g(b), None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA); f = cv2.resize(_dis.calc(A, B, None), (a.shape[1], a.shape[0]))/sc; f2 = cv2.resize(_dis.calc(B, A, None), (a.shape[1], a.shape[0]))/sc; y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32); wa = cv2.remap(a, x-f[..., 0]*t, y-f[..., 1]*t, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); wb = cv2.remap(b, x-f2[..., 0]*(1-t), y-f2[..., 1]*(1-t), cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); return wa*(1-t)+wb*t
+    g = lambda x: (np.clip(look.tone(x*ea).mean(2), 0, 1)**.45*255).astype(np.uint8); sc = .5; A = cv2.resize(g(a), None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA); B = cv2.resize(g(b), None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA); f = cv2.resize(_dis.calc(A, B, None), (a.shape[1], a.shape[0]))/sc; f2 = cv2.resize(_dis.calc(B, A, None), (a.shape[1], a.shape[0]))/sc; y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32); wa = cv2.remap(a, x-f[..., 0]*t, y-f[..., 1]*t, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); wb = cv2.remap(b, x-f2[..., 0]*(1-t), y-f2[..., 1]*(1-t), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); return sharp(np.maximum(wa*(1-t)+wb*t, 0), .17, 1.1)
 # ------------------------------------------------------------ 공기 중의 빛
 @njit(parallel=True, fastmath=True, cache=True)
 def _beam(D, f, R, l, P, A, cos0, cos1, g, n, far):
@@ -130,7 +147,7 @@ class Shot:
         if mode == "keys":
             A = s.img(a); ks_ = [(A[0], A[1], s.cam(a), 1-t+1e-3)]
             if b != a and not cut and t > 0: B = s.img(b); ks_.append((B[0], B[1], s.cam(b), t+1e-3))
-            im, D = (up(A[0]), A[1]) if t == 0 else reproject(ks_, s.cam(i)); return effects(im, D, s.cam(i), s.fx(i), i/FPS)
+            im, D = reproject(ks_, s.cam(i)); im = sharp(im, .25, 1.1); return effects(im, D, s.cam(i), s.fx(i), i/FPS)
         im = s.lit(a); D = s.img(a)[1]
         if t > 0 and not cut: im = flowmix(im, s.lit(b), t, s.m.get("ea", 1.)) if s.m.get("flow", True) else im*(1-t)+s.lit(b)*t
         return fly(im.copy(), D, s.cam(i), s.fx(i), i/FPS)
