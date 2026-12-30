@@ -101,7 +101,7 @@ def beam(D, cam, P, A=None, inner=10, outer=20, k=.02, col=(1, 1, 1), far=60., n
     """점광원/스폿의 산란광(등간격 각 적분). D: 화면 깊이"""
     h, w = D.shape; q = 1
     if w > 1000: q = max(1, round(w/960)); h, w = h//q, w//q
-    d = (D if q == 1 else cv2.resize(D, (w, h), interpolation=cv2.INTER_NEAREST)).astype(np.float64); l, R, f = cammat(cam); A = np.array([0, 0, -1.]) if A is None else np.asarray(A, float)/np.linalg.norm(A); c0, c1 = (math.cos(math.radians(inner)), math.cos(math.radians(outer))) if inner is not None else (-1., -1.5); b = _beam(d, f/W*w, R, l, np.asarray(P, float), A, c0, c1, k, n, far); b = cv2.resize(b, (W, H), interpolation=cv2.INTER_CUBIC); b = np.maximum(b, 0); return b[..., None]*np.array(col, np.float32)
+    d = (D if q == 1 else cv2.resize(D, (w, h), interpolation=cv2.INTER_NEAREST)).astype(np.float64); l, R, f = cammat(cam); A = np.array([0, 0, -1.]) if A is None else np.asarray(A, float)/np.linalg.norm(A); c0, c1 = (math.cos(math.radians(inner)), math.cos(math.radians(outer))) if inner is not None else (-1., -1.5); b = _beam(d, f/W*w, R, l, np.asarray(P, float), A, c0, c1, k, n, far); b = cv2.GaussianBlur(b, (0, 0), .95); b = cv2.resize(b, (W, H), interpolation=cv2.INTER_CUBIC); b = np.maximum(b, 0); return b[..., None]*np.array(col, np.float32)
 _nz = {}
 def noise2(seed, s, h=512, w=512):
     if (seed, s) not in _nz: x = np.random.default_rng(seed).standard_normal((h, w)).astype(np.float32); x = cv2.GaussianBlur(np.tile(x, (3, 3)), (0, 0), s)[h:2*h, w:2*w]; _nz[(seed, s)] = x/x.std()
@@ -178,17 +178,22 @@ def haze(im, D, fx):
     """거리 안개. 키프레임 그대로의 색과 깊이에 입힘 (재투영한 뒤에 입히면 가장자리에 안개 없는 화소가 남아 검은 테두리가 생김)"""
     im = np.nan_to_num(im).astype(np.float32)
     if "haze" not in fx: return im
-    col, st, be, mx = fx["haze"]; K = np.ones((3, 3), np.uint8); Dh = cv2.erode(cv2.dilate(D, K), K); Dh = np.where(Dh > 60, 80, Dh).astype(np.float32); a = (mx*(1-np.exp(-np.maximum(0, Dh-st)/be))).astype(np.float32); a = cv2.GaussianBlur(a, (0, 0), .6)
-    q = np.clip(cv2.GaussianBlur(np.abs(a-cv2.medianBlur(a, 5)), (0, 0), 4)*12-.12, 0, 1); q = cv2.GaussianBlur(q, (0, 0), 3)      # 초점이 나간 가장자리에서는 깊이가 화소마다 제멋대로라 뭉개서 씀
-    if q.max() > .01: a = a*(1-q)+cv2.GaussianBlur(a, (0, 0), 6)*q
+    col, st, be, mx = fx["haze"]; K = np.ones((3, 3), np.uint8); Dh = cv2.erode(cv2.dilate(D, K), K); Dh = np.where(Dh > 60, 80, Dh).astype(np.float32); a = (mx*(1-np.exp(-np.maximum(0, Dh-st)/be))).astype(np.float32); a = cv2.GaussianBlur(a, (0, 0), .8)
+    md = cv2.medianBlur(a, 5); q = np.clip(cv2.GaussianBlur(np.abs(a-md), (0, 0), 4)*12-.12, 0, 1)      # 초점이 나간 가장자리에서는 깊이가 화소마다 제멋대로라 뭉개서 씀
+    if q.max() > .05: q = cv2.GaussianBlur(cv2.dilate(np.clip(q*4, 0, 1), np.ones((21, 21), np.uint8)), (0, 0), 4); a = a*(1-q)+cv2.GaussianBlur(cv2.medianBlur(md, 5), (0, 0), 5)*q
     if a.shape != im.shape[:2]: a = np.clip(cv2.resize(a, (im.shape[1], im.shape[0]), interpolation=cv2.INTER_CUBIC), 0, 1)
     a = a[..., None]; return im*(1-a)+np.array(col, np.float32)*a
+def near(im, D, d, s):
+    """d(m)보다 가까운 전경을 더 흐리게 (앞을 가리는 나무 뒤에 숨어 보는 느낌)"""
+    m = (cv2.medianBlur(np.minimum(D, 500.).astype(np.float32), 5) < d).astype(np.float32); m = cv2.resize(m, (im.shape[1], im.shape[0]), interpolation=cv2.INTER_LINEAR); m = cv2.dilate(m, np.ones((5, 5), np.uint8)); G = lambda x: cv2.GaussianBlur(x, (0, 0), s); b = im*(1-m)[..., None]; w = G(1-m); al = G(m); k = np.clip(al*7-.05, 0, 1)[..., None]; bg = im*(1-k)+G(b)/np.maximum(w, 1e-3)[..., None]*k; fg = G(im*m[..., None])/np.maximum(al, 1e-3)[..., None]; al = al[..., None]; return bg*(1-al)+fg*al
 def beams(im, D, cam, fx):
     for b in fx.get("beam", []): im = im+beam(D, cam, b["P"], b.get("A"), b.get("inner", 8), b.get("outer", 14), b.get("k", .002), b.get("col", (1, .88, .66)), b.get("far", 40.))
     return im
 def air(im, D, cam, fx):
     """공기: 거리 안개와 빛줄기. D는 렌더 해상도 그대로 (물체 가장자리가 계단지지 않게)"""
-    return beams(haze(im, D, fx), D, cam, fx)
+    im = beams(haze(im, D, fx), D, cam, fx)
+    for d, k in fx.get("near", ()): im = near(im, D, d, k)
+    return im
 def fly(im, D, cam, fx, t):
     """입김과 눈보라 (24fps로 움직이는 것)"""
     if fx.get("breath") and D.shape != (H, W): D = cv2.resize(D, (W, H), interpolation=cv2.INTER_NEAREST)

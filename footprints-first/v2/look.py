@@ -24,7 +24,7 @@ def _grain(h, w, seed):
     r = np.random.default_rng(seed); k = int(r.integers(6)); M = 96
     if (h, w, k) not in _gb: g = np.random.default_rng(1000+k).standard_normal((h+M, w+M, 3)).astype(np.float32); g = cv2.GaussianBlur(g, (0, 0), .55*w/1600+.2); g = g*.35+g.mean(2, keepdims=True)*1.1; _gb[(h, w, k)] = g/g.std()
     y, x = r.integers(0, M, 2); g = _gb[(h, w, k)][y:y+h, x:x+w]; return g[::-1] if r.random() < .5 else g
-def grade(x, expo=1., sat=1., shadow=(.96, 1., 1.06), high=(1.03, 1., .95), bk=.06, thr=1., vig=.35, grain=.02, seed=0, lift=0.):
+def grade(x, expo=1., sat=1., shadow=(.96, 1., 1.06), high=(1.03, 1., .95), bk=.06, thr=1., vig=.35, grain=.011, seed=0, lift=0.):
     x = np.nan_to_num(x, posinf=50, neginf=0)*expo; x = bloom(np.maximum(x, 0), bk, thr); h, w = x.shape[:2]
     if vig: Y, X = np.mgrid[0:h, 0:w]; r = ((X/w-.5)*2)**2*.8+((Y/h-.5)*2)**2*.35; x *= (1-vig*np.clip(r, 0, 1.4)**1.2)[..., None].astype(np.float32)
     y = tone(x*.8); l = (y@np.array([.2126, .7152, .0722], np.float32))[..., None]; y = l+(y-l)*sat; y = y*(np.array(shadow, np.float32)*(1-l)+np.array(high, np.float32)*l); y = np.clip(y, 0, 1)**(1/2.2)

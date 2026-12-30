@@ -71,4 +71,4 @@ def S09():
         if 0 < q < 1: A.place(1.95, 70.1-.50*q, -.03, 184).walk(.62-.5*q, .5*min(1, q*5, (1-q)*5), arms=40, head=H)
         else: A.place(1.95, 70.1-.50*q, -.03, 184).base(arms=40, head=H, breath=.6*math.sin(t*2.)).feet((-.055, 0, 0, 0), (.055, .03, 0, 0))
         A.done()
-    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.10, 85.6, 1.55), (.08, 85.0, 1.55), t, D), to=(-.10, 70, 1.12), lens=50, dof=15.5, fstop=1.6), spp=24, w=1280, fx=lambda t: dict(haze=((.092, .118, .162), 40, 110, .55), breath=[dict(p=(1.95, 70.3, 1.27), puffs=(.5, 2.9, 4.6, 5.5, 6.4, 7.3), size=.26, dr=(.42, -.10), col=(.12, .14, .18), k=.30)]))
+    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.10, 85.6, 1.55), (.08, 85.0, 1.55), t, D), to=(-.10, 70, 1.12), lens=50, dof=15.5, fstop=1.6), spp=24, w=1280, fx=lambda t: dict(near=((14.2, 4.5), (9., 8.)), haze=((.092, .118, .162), 40, 110, .55), breath=[dict(p=(1.95, 70.3, 1.27), puffs=(.5, 2.9, 4.6, 5.5, 6.4, 7.3), size=.26, dr=(.42, -.10), col=(.12, .14, .18), k=.30)]))
