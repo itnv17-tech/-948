@@ -27,6 +27,7 @@
 python tile.py                      # 나뭇결 무늬 굽기 (처음 한 번)
 python shots.py S18 test 1.2 4      # 한 장면을 작게 시험
 python shots.py S18                 # 본 렌더링: 키프레임의 색과 깊이 (이미 그린 프레임은 건너뜀)
+python patch.py S18 700,300,1100,600 # 그린 뒤에 한 부분만 고쳤을 때, 그 구역만 다시 그려 붙임
 python edit.py seg S18              # 24fps로 합성
 python voice.py; python foley.py; python score.py; python mix.py
 python edit.py final out.mp4 $SP/a2/mix.wav
