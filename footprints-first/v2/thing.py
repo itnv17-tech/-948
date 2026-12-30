@@ -97,17 +97,19 @@ def robe(seed=2, na=260, nt=150):
     n1 = np.interp(np.arange(na), np.arange(0, na+1, 10), np.append(q := rng.uniform(0, 1, 26), q[0])); n2 = np.interp(np.arange(na), np.arange(0, na+1, 4), np.append(q := rng.uniform(0, 1, 65), q[0])); lim = 1-.30*n1**1.5-.16*n2**2; keep = t[1:, None] < np.minimum(lim, np.roll(lim, -1))[None]; hole = np.zeros((nt-1, na), bool)
     for _ in range(13): a0, t0, da, dt = rng.uniform(0, 6.28), rng.uniform(.38, .9), rng.uniform(.012, .04), rng.uniform(.02, .07); hole |= (((A[1:]-a0+np.pi) % (2*np.pi)-np.pi)/da)**2+((Tm[1:]-t0)/dt)**2 < 1+.5*rng.normal(0, .4, (nt-1, na))
     return np.stack([x, y, Z], -1).reshape(-1, 3), F_[keep & ~hole].reshape(-1, 4)
-def torso_sdf(p):
+def torso_sdf(p, strut=True):
     d = cap(p, (0, 0, -.02), (0, -.01, .30), .115, .095); d = smin(d, cap(p, (0, -.01, .30), (0, -.03, .74), .10, .15), .08); d = smin(d, cap(p, (-.21, -.03, .80), (.21, -.03, .80), .062, .062), .07); d = smin(d, cap(p, (0, -.03, .78), (0, .02, 1.02), .05, .036), .04); d = smin(d, cap(p, (-.10, 0, -.03), (.10, 0, -.03), .10, .10), .06)
-    for s in (-1, 1): d = smin(d, cap(p, (s*.23, -.03, .79), (s*.275, -.01, .20), .040, .034), .03)
+    for s in (-1, 1) if strut else (): d = smin(d, cap(p, (s*.23, -.03, .79), (s*.275, -.01, .20), .040, .034), .03)
     return d
 class Thing:
     """좌표: 앞이 +Y. 골반 기준 뼈대. lamp: 얼굴 등의 밝기"""
-    def __init__(s, frost=.55, lamp=0., scarf=True, cloth=True, lampcol=(1, .60, .26), seed=0):
+    def __init__(s, frost=.55, lamp=0., scarf=True, cloth=True, lampcol=(1, .60, .26), seed=0, strut=True):
         s.root = obj("thing", None); s.m = thing_mats(frost); s.c = cloth_mat(frost*.9); s.o = {}; m = s.m
         def put(k, vf, mm=m, sub=0): o = mesh("t"+k, vf[0], vf[1], mm, parent=s.root, sub=sub); o.rotation_mode = "QUATERNION"; s.o[k] = o; return o
         for sd, k in ((1, "R"), (-1, "L")): o = foot(sd, "tfoot"+k, m); o.parent = s.root; o.rotation_mode = "QUATERNION"; s.o["foot"+k] = o; put("shin"+k, shin_mesh()); put("thigh"+k, bone("thigh", TH_, .060, .036, .062)); put("ua"+k, bone("ua", UA, .036, .026, .044)); put("fa"+k, bone("fa", FA, .029, .019, .033)); h = hand(sd, m, "thand"+k, res=.0032); h.parent = s.root; h.rotation_mode = "QUATERNION"; s.o["hand"+k] = h; s.fp = {**getattr(s, "fp", {}), k: hand.pts}
-        put("torso", _segm("torso", torso_sdf, V(-.42, -.24, -.20), V(.42, .24, 1.06), .012))
+        tv, tf = _segm("torso" if strut else "torso0", lambda p: torso_sdf(p, strut), V(-.42, -.24, -.20), V(.42, .24, 1.06), .012)
+        if cloth: tv = tv.copy(); q = np.clip((.62-tv[:, 2])/.22, 0, 1); q = q*q*(3-2*q); tv[:, :2] *= np.where(np.abs(tv[:, :1]) < .19, 1-.30*q[:, None], 1)      # 외투에 덮인 배는 가늘게: 천이 흔들려도 몸통이 뚫고 나오지 않음
+        put("torso", (tv, tf))
         if cloth: v, f = robe(); o = put("cloth", (v, f), s.c, 1); so = o.modifiers.new("t", "SOLIDIFY"); so.thickness = .007; s.cv = v
         hd = s.hd = obj("head", None, parent=s.root); hd.rotation_mode = "QUATERNION"; bk = mat("hb", (.012, .012, .013), .55, .5, build=lambda n, p: (n.set(p, "Normal", n.bump(n.noise(60, 5, .7, co=n.obj()), .4, .004)), n.set(p, "Base Color", n.mix(n.math("MULTIPLY", n.ramp(n.noise(46, 6, .8, co=n.obj()), [(.52, 0.), (.70, .7)]), frost), (.013, .012, .013), (.5, .56, .64))))); R = .215   # 원반 축 = +Y(앞)
         q = (math.radians(-90), 0, 0); lathe("disc", [(.0001, -.075), (R*.45, -.072), (R*.80, -.050), (R*.98, -.012), (R, .010), (R*1.0, .030), (R*.94, .034), (R*.90, .026)], bk, (0, 0, .0), rot=q, n=80, parent=hd); lathe("bolt", [(.0001, -.09), (.03, -.088), (.034, -.07)], bk, (0, 0, 0), rot=q, n=20, parent=hd)

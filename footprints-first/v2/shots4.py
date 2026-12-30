@@ -69,7 +69,7 @@ def stormfx(tr, k=.05, glow=.018, snow=.55, wind=(-1.2, -4.6, -1.3), n=26000, ha
     return f
 class Duo:
     """등불 얼굴이 뒷걸음으로 앞장서고, 아이가 그 검지 하나를 쥐고 따라 걷는다. +Y로 나아감"""
-    def __init__(s, frost=.35, gap=1.20, expr=None): s.T = Thing(frost, 1.); s.T.sethand("R", curls=((4, 7, 6), (26, 44, 34), (32, 50, 40), (36, 54, 42)), thumb=36, spread=1.4); s.C = child_actor(expr); s.gap = gap; s.v = .62
+    def __init__(s, frost=.35, gap=1.20, expr=None): s.T = Thing(frost, 1., strut=False); s.T.sethand("R", curls=((4, 7, 6), (26, 44, 34), (32, 50, 40), (36, 54, 42)), thumb=36, spread=1.4); s.C = child_actor(expr); s.gap = gap; s.v = .62
     def at(s, y, t, wind=(-.35, -.62), hold=1., bend=30, power=420.):
         cx, T, C = -.30, s.T, s.C; ph = y/(.36*2*1.24); windy(C.P, (-wind[0], -wind[1]), t); C.place(cx, y, -.05, 180).walk(ph % 1, .36, arms=34, head=(-6, -15+2*math.sin(t*2), 0), spine=4); st_ = .52; qp = -(y+s.gap)/(st_*2*1.24)
         ft, hip, _ = thing.walk(qp % 1, st_, 1.47, .12); ft = tuple((x, yy, (l[0]-.06 if not np.isscalar(l) else l-.06, l[1] if not np.isscalar(l) else 0), a) for x, yy, l, a in ft); base = V(.16, y+s.gap, 0); sway = 1.2*math.sin(qp*2*math.pi)
@@ -85,7 +85,7 @@ def S36a():
     return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH((1.35, -5.3, .80), (1.15, D*v-4.6, .92), t, D), to=PUSH((.12, 2.2, 1.96), (.05, D*v+3, 1.92), t, D), lens=23.5, dof=5.4, fstop=2.8), spp=26, w=1280, fx=lambda t, f=stormfx(track(upd, D), k=.045, wind=(.9, -4.8, -1.2)): dict(f(t), near=((4.6, 1.5), (4.2, 2.), (3.8, 2.5), (3.4, 3.), (3., 4.), (2.5, 5.))))
 def S36b():
     """앞에서 본 얼굴: 등불. 손을 내민다"""
-    storm(5, x0=-2.6, x1=3.0); D = 5.4; T = Thing(.40, 1.); C = child_actor(); Field(range(1, 1), pair=False, kids=kidtrack(28)).build(snow_mat(), strip=.06, ys=(-8, 26)); C.place(-.42, .0, -.05, 184)
+    storm(5, x0=-2.6, x1=3.0); D = 5.4; T = Thing(.40, 1., strut=False); C = child_actor(); Field(range(1, 1), pair=False, kids=kidtrack(28)).build(snow_mat(), strip=.06, ys=(-8, 26)); C.place(-.42, .0, -.05, 184)
     def upd(t): k = sm(.4, 3.4, t); h = sm(1.6, 3.9, t); hp = lerp(V(.42, .55, 1.05), V(.30, 1.02, 1.16), h); T.lamp(1., 420.); T.pose((.02, 2.05, -.05), 180, feet=((.16, .06, 0, 4), (-.16, -.10, 0, -4)), hip=1.50-.10*k, lean=12+24*k, arms=((8, 6, 10), (8, 2, 12)), head=(6*(1-k), 12+4*k, 5*k), handpos=(hp, None), handrot=(thing.rx(20+62*h)@thing.rz(-20*h), None), wind=(-.30, -.60, t)); windy(C.P, (.3, .62), t); C.base(arms=20, head=(-4, -20-3*k, 0), breath=.8*math.sin(t*2.2)); C.done(); return hdpos(T)
     return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH((.62, -1.62, .98), (.54, -1.34, 1.00), t, D), to=PUSH((-.06, 1.9, 1.90), (-.08, 1.7, 1.78), t, D), lens=26, dof=3.3, fstop=2.8), spp=26, w=1280, fx=stormfx(track(upd, D), k=.022, glow=.008, wind=(-1.0, -4.4, -1.3)))
 def S36d():
