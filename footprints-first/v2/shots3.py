@@ -33,7 +33,7 @@ def S23():
         for a, b in X: x = lerp(x, b, sm(a, a+.42, t))
         ph = sum(sm(a, a+.42, t) for a, _ in X); bob = .035*math.sin(math.pi*(ph % 1)); T.root.location = (x, 1.2, .10+bob); T.root.rotation_euler = (0, math.radians(1.6*math.sin(ph*math.pi)), math.radians(180))
         j = sum(math.exp(-((t-a-.30)/.16)**2) for a, _ in X); w = sm(9.3, 11.3, t); e = sm(8.9, 9.5, t); A.place(-.14, BACK+.17, FLOOR, 180).sit(breath=1.0*math.sin(t*1.9)+1.2*j, head=(-6+1.5*math.sin(t*.5)-34*w, 17+3*j-27*w, 2), look=(-10*e, 8-1.5*j-14*e), knees=.4); A.done()
-    return dict(dur=D, segs=[(0, 2.95, 8), (2.95, 3.5, 2), (3.5, 5.15, 8), (5.15, 5.7, 2), (5.7, 7.55, 8), (7.55, 8.1, 2), (8.1, 8.85, 8), (8.85, 11.4, 3), (11.4, 12.6, 8)], mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=(.34, -.34, 1.22), to=(.06, BACK, 1.13), lens=24.5, dof=3.3, fstop=5.6), spp=32, w=1440)
+    return dict(dur=D, segs=[(0, 2.95, 8), (2.95, 3.5, 2), (3.5, 5.15, 8), (5.15, 5.7, 2), (5.7, 7.55, 8), (7.55, 8.1, 2), (8.1, 8.85, 8), (8.85, 11.4, 3), (11.4, 12.6, 8)], more=list(range(124, 138))+list(range(181, 196)), mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=(.34, -.34, 1.22), to=(.06, BACK, 1.13), lens=24.5, dof=3.3, fstop=5.6), spp=32, w=1440)
 def S24():
     """그림과 그림자"""
     A, T = S23set(); T.root.location = (2.52, 1.2, .10); T.root.rotation_euler = (0, 0, math.radians(180)); A.place(-.14, BACK+.17, FLOOR, 180).sit(head=(-40, -10, 2), look=(-10, -6)).done(); light("AREA", (.95, -2.6, 1.9), 1.6, (1, .70, .42), .25, (.62, BACK, 1.45)); D = 12.4; z = FLOOR+1.42
