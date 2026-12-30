@@ -116,16 +116,21 @@ def breath(im, t, puffs, x, y, scale, dr=(.5, -.35), col=(.5, .55, .62), k=.35, 
         if x1-x0 < 4 or y1-y0 < 4: continue
         Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32); u = (X-cx)/r; v = (Y-cy)/r*1.35; n = tex(20+i, 14, u*70+i*99-a*40, v*70+a*70)+.6*tex(30+i, 5, u*70-a*60, v*70+a*90); m = np.clip(1-(u*u+v*v)*.42+n*.34*(.4+a), 0, 1)**1.8*min(1, a/.10)*(1-a)**1.4*k; m = m if D is None else m*cv2.GaussianBlur(np.clip((D[y0:y1, x0:x1]-d+.16)/.05, 0, 1).astype(np.float32), (0, 0), 1.); im[y0:y1, x0:x1] = im[y0:y1, x0:x1]*(1-m[..., None]*.35)+m[..., None]*np.array(col, np.float32)
     return im
-def blizzard(im, D, cam, t, n=9000, wind=(3.2, -.6, -1.1), k=1., seed=0, lights=(), box=14., amb=(.05, .06, .08), size=.010, dt=.016):
+def blizzard(im, D, cam, t, n=9000, wind=(3.2, -.6, -1.1), k=1., seed=0, lights=(), box=14., amb=(.05, .06, .08), size=.010, dt=.021):
     """3차원 눈송이: 바람에 날리며 카메라 주변을 채움. 등불 가까이에서 밝아짐"""
     l, R, f = cammat(cam); rng = np.random.default_rng(seed); P0 = rng.uniform(0, 2*box, (n, 3)); ph = rng.uniform(0, 6.28, (n, 2)); sp = rng.uniform(.75, 1.25, n)
     def at(t): q = P0+np.array(wind)*(t*sp)[:, None]+np.stack([.25*np.sin(t*1.7+ph[:, 0]), .2*np.sin(t*1.3+ph[:, 1]), .15*np.sin(t*2.1+ph[:, 0])], 1); return (q-l+box) % (2*box)-box
     a = at(np.float64(t)); b = a+np.array(wind)*dt*sp[:, None]; ca, cb = a@R, b@R; za, zb = -ca[:, 2], -cb[:, 2]; ok = (za > .35) & (zb > .3); lay = np.zeros((H, W, 3), np.float32); ua, va, ub, vb = [q[ok] for q in (ca[:, 0]/za*f+W/2, -ca[:, 1]/za*f+H/2, cb[:, 0]/zb*f+W/2, -cb[:, 1]/zb*f+H/2)]; z = za[ok]; wp = a[ok]+l; rad = np.maximum(size*f/z, .5); e = np.array(amb)[None]*np.ones((len(z), 1))
     for Pl, col, I in lights: d2 = ((wp-np.array(Pl))**2).sum(1)+.15; e = e+np.array(col)[None]*(I/d2)[:, None]
     fade = np.clip(1-z/box, 0, 1)**.7*np.clip((z-.35)/.8, 0, 1); inn = (ua > -60) & (ua < W+60) & (va > -60) & (va < H+60); xi = np.clip(ua.astype(int), 0, W-1); yi = np.clip(va.astype(int), 0, H-1); vis = inn & (z < D[yi, xi])
+    B = ((1.1, .6), (2.4, 1.4), (5., 2.9), (11., 6.), (1e9, 12.)); lays = [None]*len(B)       # 크기별로 나눠 그리고 그만큼 흐림: 가까운 눈일수록 초점이 나가 부드러움
     for i in np.nonzero(vis)[0]:
-        r = rad[i]; al = min(1., .9*(.9/r)**.0)*fade[i]; L = math.hypot(ub[i]-ua[i], vb[i]-va[i]); al *= min(1., (2*r)/(2*r+L)*1.7); c = (e[i]*al*k*min(1, r*r*2.2)).tolist(); th = max(1, int(round(2*min(r, 14)))); cv2.line(lay, (int(ua[i]*8), int(va[i]*8)), (int(ub[i]*8), int(vb[i]*8)), c, th, cv2.LINE_AA, 3)
-    lay = cv2.GaussianBlur(lay, (0, 0), .8); return im+lay
+        r = rad[i]; L = math.hypot(ub[i]-ua[i], vb[i]-va[i]); q = next(j for j, b in enumerate(B) if r <= b[0]); sg = B[q][1]; th = max(1, int(round(1.25*min(r, 15)))); al = fade[i]*min(1., 2*r/(2*r+L)*1.9)*min(1, r*r*2.2)*(1. if q < 2 else (3./(r+1))**.6)*(1.35 if q else 1.2)
+        if lays[q] is None: lays[q] = np.zeros((H, W, 3), np.float32)
+        cv2.line(lays[q], (int(ua[i]*8), int(va[i]*8)), (int(ub[i]*8), int(vb[i]*8)), (e[i]*al*k).tolist(), th, cv2.LINE_AA, 3)
+    for (_, sg), a in zip(B, lays):
+        if a is not None: lay = lay+cv2.GaussianBlur(a, (0, 0), sg)
+    return im+lay
 def shake(im, t, amp=2.2, seed=0, rot=.0010, zoom=1.012, f=1.):
     s = lambda a, b: math.sin(t*a*f+seed*1.7+b); dx = amp*(s(2.1, 0)+.6*s(3.7, 1)+.3*s(7.9, 2)); dy = amp*(.8*s(1.7, 3)+.6*s(4.3, 4)+.35*s(8.7, 5)); M = cv2.getRotationMatrix2D((W/2, H/2), math.degrees(rot*(s(1.3, 6)+.5*s(2.9, 7))), zoom); M[0, 2] += dx; M[1, 2] += dy; return cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
 # ------------------------------------------------------------ 샷 하나
@@ -172,6 +177,8 @@ def haze(im, D, fx):
     im = np.nan_to_num(im).astype(np.float32)
     if "haze" not in fx: return im
     col, st, be, mx = fx["haze"]; K = np.ones((3, 3), np.uint8); Dh = cv2.erode(cv2.dilate(D, K), K); Dh = np.where(Dh > 60, 80, Dh).astype(np.float32); a = (mx*(1-np.exp(-np.maximum(0, Dh-st)/be))).astype(np.float32); a = cv2.GaussianBlur(a, (0, 0), .6)
+    q = np.clip(cv2.GaussianBlur(np.abs(a-cv2.medianBlur(a, 5)), (0, 0), 4)*12-.12, 0, 1); q = cv2.GaussianBlur(q, (0, 0), 3)      # 초점이 나간 가장자리에서는 깊이가 화소마다 제멋대로라 뭉개서 씀
+    if q.max() > .01: a = a*(1-q)+cv2.GaussianBlur(a, (0, 0), 6)*q
     if a.shape != im.shape[:2]: a = np.clip(cv2.resize(a, (im.shape[1], im.shape[0]), interpolation=cv2.INTER_CUBIC), 0, 1)
     a = a[..., None]; return im*(1-a)+np.array(col, np.float32)*a
 def beams(im, D, cam, fx):

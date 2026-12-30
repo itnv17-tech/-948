@@ -94,7 +94,8 @@ def S36d():
     return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=c(t)+V(.86, -.30, .06), to=c(t)+V(0, .03, .045), lens=50, dof=.91, fstop=2.4), spp=30, w=1280, fx=stormfx(track(upd, D), k=.03, glow=.010))
 def S36c():
     """손을 잡고, 눈보라 속을"""
-    storm(); D = 6.0; X = Duo(); Field(range(1, 1), pair=False, kids=kidtrack()).build(snow_mat(), strip=.06, ys=(-8, 26), fine=[(-1.2, .6, -4, 7, .02)]); upd = lambda t: X.at(t*X.v, t)
+    storm(); [bpy.data.objects.remove(o) for o in list(bpy.data.objects) if o.type == "MESH" and o.data.name.startswith("tree") and o.location.x > 3.5]          # 카메라 쪽 나무의 가지가 화면을 덮지 않게
+    D = 6.0; X = Duo(); Field(range(1, 1), pair=False, kids=kidtrack()).build(snow_mat(), strip=.06, ys=(-8, 26), fine=[(-1.2, .6, -4, 7, .02)]); upd = lambda t: X.at(t*X.v, t)
     return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=(6.0, t*X.v+.25, 1.42), to=(-.1, t*X.v+.55, 1.48), lens=27.5, dof=6.1, fstop=2.8), spp=26, w=1280, fx=stormfx(track(upd, D)))
 def S37():
     """아침. 발자국은 한 줄뿐"""
