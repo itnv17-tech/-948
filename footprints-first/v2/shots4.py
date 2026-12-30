@@ -8,6 +8,11 @@ def old_woman(extra=None):
     d.update({"arms/l-upperarm-shoulder-muscle-decr": 1., "arms/r-upperarm-shoulder-muscle-decr": 1., "torso/torso-scale-horiz-decr": .6}); d.update(extra or {}); return d
 def old_actor(**k):
     import people as pp; return Actor("sweater", targets=old_woman(), scarf=None, hide_head=True, skin=pp.skin_mat((.95, .74, .62), "old_lightskinned_female_diffuse2", name="oldskin"), **k)
+def armsonly(A, sd="R"):
+    """몸통과 반대 팔 없이 한 팔만 (몸이 화면을 가리는 클로즈업용)"""
+    for k in ("suit", "body"):
+        _, W, o = A.P.parts[k]; w = W[:, [A.B.ix[n] for n in A.B.names if n.startswith(("upperarm", "lowerarm", "wrist", "finger", "metacarpal")) and n.endswith(sd)]].sum(1); g = o.vertex_groups.new(name="arm"); g.add([int(i) for i in np.nonzero(w > .5)[0]], 1., "REPLACE"); m = o.modifiers.new("arm", "MASK"); m.vertex_group = "arm"; o.modifiers.move(len(o.modifiers)-1, 0)
+    A.P.parts["shoes"][2].hide_render = True; return A
 def surf(x, y, side=1):
     """발 윗면의 높이 (발 좌표)"""
     from thing import foot_sdf; z = np.linspace(.23, .001, 460); P = np.stack([np.full(460, x), np.full(460, y), z], 1); i = np.argmax(foot_sdf(P, side) < 0); return float(z[i])
@@ -23,19 +28,24 @@ def leather():
     def b(n, p):
         co = n.obj(); g = n.noise(26, 5, .6, .5, co=co); f = n("ShaderNodeTexVoronoi", {"Vector": co, "Scale": 460.}, feature="DISTANCE_TO_EDGE").outputs[0]; wr = n.noise(70, 5, .7, .8, co=n.map(co, (1, .35, 1))); n.set(p, "Base Color", n.mix(g, (.020, .013, .010), (.075, .046, .030))); n.set(p, "Roughness", n.math("ADD", .30, n.math("MULTIPLY", g, .25))); n.set(p, "Normal", n.bump(n.math("ADD", n.math("MULTIPLY", n.math("MINIMUM", f, .10), 3.), n.math("MULTIPLY", wr, 1.2)), .55, .0016))
     return mat("leather", rough=.4, spec=.5, build=b, coat=.12)
+def ankle(parent, br):
+    """아직 다리에 잇지 않은 발: 발목 자리에 쇠 이음쇠와 고리"""
+    c = (0, -.212, 0); st_ = mat("fit", (.32, .30, .28), .34, 1., build=lambda n, p: n.set(p, "Roughness", n.math("ADD", .22, n.math("MULTIPLY", n.noise(60, 4, .7, co=n.obj()), .30)))); lathe("collar", [(.0385, .082), (.0425, .083), (.0432, .088), (.0432, .102), (.0420, .107), (.0355, .1085), (.0335, .1055), (.0140, .1055), (.0136, .110), (.0110, .112), (.0100, .128), (.0085, .131), (.0001, .131)], st_, c, n=56, parent=parent, scale=(.80, 1, 1))
+    q = np.linspace(0, 2*np.pi, 33); tubes("eye", [(np.stack([np.cos(q)*.0125, 0*q+c[1], .1440+np.sin(q)*.0125], 1), np.full(33, .0034))], st_, 12, parent=parent, smooth=True)
+    for k in range(6): a = math.pi/6+k*math.pi/3; sphere("rv2", (.80*.0428*math.cos(a), c[1]+.0428*math.sin(a), .0950), .0034, br, 12, parent=parent)
 def bench(page="log_l_old", day=1.):
     """스물여섯 해 뒤의 같은 책상, 같은 창"""
     room(time_=(16, 20, 0), hang=5, props=False, dirt=.7); world((.10*day, .16*day, .27*day)); sn = snow_mat(); Field(range(1, 1), pair=False).build(sn, strip=.08, ys=(0, 40)); surround(500); light("AREA", (1.7, 1.6, 2.3), 60*day, (.55, .74, 1.), 1.4, (1.7, -.4, DESK[4]))
 def S34():
     """발자국이 먼저 왔다. 나머지를 만드는 데 스물여섯 해"""
-    bench(); z = DESK[4]; D = 8.6; m = leather(); g = obj("footg", None, (1.60, -.44, z+.001), (0, 0, math.radians(-64))); f = tfoot(1, "bfoot", m); f.parent = g; path = [(.006+.016*math.sin(q*2.6), lerp(-.175, .075, q)) for q in np.linspace(0, 1, 27)]; last, wx = stitches(g, path, done=.80); br = mat("rivet", (.55, .36, .12), .28, 1.); from thing import TOES
+    bench(); z = DESK[4]; D = 8.6; m = leather(); g = obj("footg", None, (1.60, -.44, z+.001), (0, 0, math.radians(-64))); br = mat("rivet", (.55, .36, .12), .28, 1.); v_, f_ = thing.blob_mesh(lambda p: np.maximum(thing.foot_sdf(p, 1), p[..., 2]-.104), (-.10, -.29, -.004), (.10, .30, .13), .0032, None, None); f = mesh("bfoot", v_, f_, m); f.parent = g; ankle(g, br); path = [(.006+.016*math.sin(q*2.6), lerp(-.175, .075, q)) for q in np.linspace(0, 1, 27)]; last, wx = stitches(g, path, done=.80); from thing import TOES
     for x, L, r0, r1 in TOES:
         a = np.array([x*.62, -.005-abs(x)*.25, .024]); tip = np.array([x*1.95+.004, .275-(TOES[1][1]-L)*1.0, r1*.95]); [sphere("rv", (q[0], q[1], surf(q[0], q[1])-.0006), .0030, br, 12, scale=(1, 1, .55), parent=g) for q in (a+(tip-a)*.40, a+(tip-a)*.74)]
     sheet("page", (1.985, -.52, z+.002), .205, .285, pic("oldp", TX+"log_l_old.png", .9, .1), (0, 0, -.20), .05); lamp((2.50, -.42, z), .9, head=(-.26, -.06, .42), aim=(1.70, -.46, z), power=10); H = Thing(0., 0., scarf=False, cloth=False); [setattr(o, "hide_render", True) for k, o in H.o.items()]; H.hd.parent = None; H.hd.location = (2.17, -.155, z+.205); H.hd.rotation_quaternion = Vector((-.88, -.62, .16)).to_track_quat("Y", "Z"); [setattr(o, "hide_render", True) for o in (H.sp, H.gl)]
     lathe("spool", [(.0001, .05), (.018, .05), (.018, .046), (.011, .044), (.0125, .025), (.011, .006), (.018, .004), (.018, 0)], mat("sp", (.55, .44, .26), .6), (1.86, -.66, z), n=28); [cyl("tool", (1.98+k*.035, -.70-k*.012, z+.012), (2.04+k*.035, -.60-k*.012, z+.012), .009, wood("th", (.12, .05, .02), (.35, .18, .07), .4, 0), 14, r2=.007, smooth=True) for k in range(3)]; [cyl("tl2", (2.04+k*.035, -.60-k*.012, z+.012), (2.075+k*.035, -.54-k*.012, z+.012), .0022, mat("stl", (.5, .5, .52), .25, 1.), 10) for k in range(3)]
-    A = old_actor(); ca, sa = math.cos(math.radians(-64)), math.sin(math.radians(-64)); W = lambda p: V(1.60+p[0]*ca-p[1]*sa, -.44+p[0]*sa+p[1]*ca, z+.001+p[2]); s0 = W(last); st = dict(o=None); nd = obj("needle", None); nd.rotation_mode = "QUATERNION"; cyl("nd", (0, 0, 0), (0, 0, .062), .0008, mat("ndl2", (.75, .75, .76), .18, 1.), 10, parent=nd)
+    A = armsonly(old_actor()); ca, sa = math.cos(math.radians(-64)), math.sin(math.radians(-64)); W = lambda p: V(1.60+p[0]*ca-p[1]*sa, -.44+p[0]*sa+p[1]*ca, z+.001+p[2]); s0 = W(last); st = dict(o=None); nd = obj("needle", None); nd.rotation_mode = "QUATERNION"; cyl("nd", (0, 0, 0), (0, 0, .062), .0008, mat("ndl2", (.75, .75, .76), .18, 1.), 10, parent=nd)
     def upd(t):
-        pull = sm(.3, 2.3, t)*(1-sm(3.1, 4.5, t))+sm(5.2, 7.6, t); tip = s0+V(.016, -.012, .010)+V(.10, -.055, .125)*pull; A.place(1.70, -1.02, FLOOR, 180).base(arms=40, spine=17, breath=.5*math.sin(t*1.6)); A.hold("L", A.local(V(1.56, -.76, z+.03)), (.35, -.90, -.20), (0, -.1, -1), curl=(24, 30, 20), off=.02); d = yawm(180)@A.pen("R", A.local(tip), ext=.026, gap=.006); A.done(); nd.location = tip; nd.rotation_quaternion = Vector(d).to_track_quat("Z", "Y")
+        pull = sm(.3, 2.3, t)*(1-sm(3.1, 4.5, t))+sm(5.2, 7.6, t); tip = s0+V(.016, -.012, .010)+V(.10, -.055, .125)*pull; A.place(1.67, -.90, FLOOR, 180).base(arms=40, spine=34, breath=.5*math.sin(t*1.6)); A.hold("L", A.local(V(1.56, -.76, z+.03)), (.35, -.90, -.20), (0, -.1, -1), curl=(24, 30, 20), off=.02); d = yawm(180)@A.pen("R", A.local(tip), ext=.026, gap=.006); A.done(); nd.location = tip; nd.rotation_quaternion = Vector(d).to_track_quat("Z", "Y")
         if st["o"]: bpy.data.objects.remove(st["o"], do_unlink=True)
         q = np.linspace(0, 1, 24)[:, None]; e = tip+V(*d)*.060; sg = V(0, 0, -.030*(1-pull)-.004); P = s0*(1-q)+e*q+sg*np.sin(q*np.pi); P[:, 2] = np.maximum(P[:, 2], z+.004); st["o"] = tubes("thr", [(P, np.full(24, .0007))], wx, 6, smooth=True)
     return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH((1.24, -.90, z+.33), (1.17, -.98, z+.39), t, D), to=PUSH((1.66, -.42, z+.045), (1.74, -.40, z+.085), t, D), lens=34, dof=(1.62, -.45, z+.06), fstop=2.8), spp=36, w=1440)
