@@ -72,35 +72,58 @@ def flag(i, fm, wave=0., t=0., refl=0., ground=0.):
     if refl: cyl("tape", (0, 0, .70), (0, 0, .735), .0075, emat("rf%d" % i, (1, .10, .07), refl), 10, parent=r)
     return r
 # ------------------------------------------------------------ 나무
-def conifer(seed, H=11., snow=1., needles=1.):
-    """가지, 늘어진 잔가지, 가지 위에 쌓인 눈 (재질 0 줄기, 1 잎, 2 눈)"""
+def _twigs(p0, m, e, K, r, ln=.030, wd=.0060):
+    """잔가지(p0->m->e 곡선)마다 바늘잎 K개. 바늘 하나 = 삼각형 하나"""
+    n = len(p0); t = (np.arange(K)[None]+r.random((n, K)))/K; t = .04+.97*t; T = t[..., None]; P = (1-T)**2*p0[:, None]+2*T*(1-T)*m[:, None]+T*T*e[:, None]; a = 2*(1-T)*(m-p0)[:, None]+2*T*(e-m)[:, None]; a /= np.linalg.norm(a, axis=-1, keepdims=True)+1e-9
+    q = r.normal(0, 1, (n, K, 3)); q[..., 2] += .25; q -= a*(q*a).sum(-1, keepdims=True); q /= np.linalg.norm(q, axis=-1, keepdims=True)+1e-9; th = np.radians(r.uniform(38, 66, (n, K))*(1-.5*t**3))[..., None]; d = a*np.cos(th)+q*np.sin(th); L = ln*r.uniform(.7, 1.15, (n, K, 1))*(1-.35*T**2); w = np.cross(d, r.normal(0, 1, (n, K, 3))); w = w/(np.linalg.norm(w, axis=-1, keepdims=True)+1e-9)*wd*.5
+    v = np.stack([P-w, P+w, P+d*L], 2).reshape(-1, 3); i = np.arange(n*K)[:, None]*3; return v, np.concatenate([i, i+1, i+2, i+2], 1)
+def _pillow(C, side, wv, th, tuck=.45, nu=9):
+    """C(n,3) 중심선을 따라 얹힌 눈. 폭 wv와 두께 th가 0으로 잦아들어 끊긴 단면이 없음"""
+    u = np.linspace(-1, 1, nu)[None, :, None]; return C[:, None]+side[:, None]*u*wv[:, None, None]+np.array([0, 0, 1.])*((th[:, None, None]*np.sqrt(1-u*u*.999)+.006)-tuck*wv[:, None, None]*u*u)
+def conifer(seed, H=11., snow=1., needles=1., hi=False):
+    """가지, 늘어진 잔가지, 가지 위에 쌓인 눈 (재질 0 줄기, 1 잎, 2 눈). hi: 카메라 가까이 서는 나무용 (같은 가지에 진짜 바늘잎과 둥근 눈)"""
+    r2 = np.random.default_rng(seed+977); grid = lambda a, b: (lambda i: np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4))(np.arange(a*b).reshape(a, b))
     r = np.random.default_rng(seed); Vv, Ff, M, o = [], [], [], 0
     def put(v, f, m): nonlocal o; Vv.append(np.asarray(v, float)); f = np.asarray(f); f = np.concatenate([f, f[:, -1:]], 1) if f.shape[1] == 3 else f; Ff.append(f+o); M.append(np.full(len(f), m)); o += len(v)
     z = np.linspace(0, H, 22); R = .016*H*(1-z/H)**.8+.012; w = np.cumsum(r.normal(0, .014, (22, 2)), 0); w -= w[:1]; v, f = tube(np.concatenate([w, z[:, None]-.3], 1), R, 9, False); put(v, f, 0)
     fat = r.uniform(.17, .235); zb0 = r.uniform(.05, .13); nb = int(128*r.uniform(.85, 1.15)); qs = zb0+(1-zb0)*(np.arange(nb)+r.uniform(-.8, .8, nb))/nb; qs = np.clip(qs, zb0, .985); lop = r.uniform(0, 6.28)
     for k, q in enumerate(qs):
-        a = k*2.39996+r.normal(0, .3); L = (fat*H*(1-q)**.92+.10)*r.uniform(.58, 1.18)*(1+.12*math.cos(a-lop)); L *= 1 if q > .2 else .6+2*q; zb = q*H; s = np.linspace(0, 1, 9); dr = r.uniform(.30, .62)*(1.25-q*1.15); hz = s*L*(1-.10*s*dr); vz = zb+(.16*q*s-dr*s**1.5+.16*dr*s**4)*L; d = np.array([math.cos(a), math.sin(a)]); n2 = np.array([-d[1], d[0]]); bow = r.normal(0, .05)*L*s**2; sp = np.stack([d[0]*hz+n2[0]*bow, d[1]*hz+n2[1]*bow, vz], 1); sp[:, :2] += w[min(21, int(q*21))]; v, f = tube(sp, .010*(1-s*.85)*(L/1.5)**.5+.002, 4, False); put(v, f, 0)
+        a = k*2.39996+r.normal(0, .3); L = (fat*H*(1-q)**.92+.10)*r.uniform(.58, 1.18)*(1+.12*math.cos(a-lop)); L *= 1 if q > .2 else .6+2*q; zb = q*H; s = np.linspace(0, 1, 9); dr = r.uniform(.30, .62)*(1.25-q*1.15); hz = s*L*(1-.10*s*dr); vz = zb+(.16*q*s-dr*s**1.5+.16*dr*s**4)*L; d = np.array([math.cos(a), math.sin(a)]); n2 = np.array([-d[1], d[0]]); bow = r.normal(0, .05)*L*s**2; sp = np.stack([d[0]*hz+n2[0]*bow, d[1]*hz+n2[1]*bow, vz], 1); sp[:, :2] += w[min(21, int(q*21))]; v, f = tube(sp, .010*(1-s*.85)*(L/1.5)**.5+.002, 7 if hi else 4, False); put(v, f, 0)
         nt = max(6, int(L/.075*needles)); ts = np.linspace(.05, 1., nt)**.9; side = np.tile([1, -1], nt)[:nt*2]; tt = np.repeat(ts, 2)+r.normal(0, .015, nt*2); tl = (.36*L*(1-.70*tt)+.07)*r.uniform(.6, 1.3, nt*2); p0 = np.stack([np.interp(tt, s, sp[:, j]) for j in range(3)], 1); ang = np.radians(r.uniform(30, 66, nt*2)); td = np.stack([d[0]*np.cos(ang)+n2[0]*np.sin(ang)*side, d[1]*np.cos(ang)+n2[1]*np.sin(ang)*side, r.uniform(-.75, -.15, nt*2)], 1); wd = r.uniform(.022, .040, nt*2)*(1+L*.16); up = np.array([0, 0, 1.])
-        m1 = p0+td*tl[:, None]*.5; e = p0+td*tl[:, None]-up*(tl*.16)[:, None]; pr = np.stack([td[:, 1], -td[:, 0], np.zeros(nt*2)], 1); pr /= np.linalg.norm(pr, axis=1, keepdims=True); hg = m1-up*(tl*r.uniform(.22, .55, nt*2)+wd)[:, None]; vv = np.stack([p0, m1+pr*wd[:, None], e, m1-pr*wd[:, None], hg], 1).reshape(-1, 3); b = np.arange(nt*2)[:, None]*5; put(vv, np.concatenate([b+[0, 1, 2, 3], b+[0, 4, 2, 2]]), 1)
+        m1 = p0+td*tl[:, None]*.5; e = p0+td*tl[:, None]-up*(tl*.16)[:, None]; pr = np.stack([td[:, 1], -td[:, 0], np.zeros(nt*2)], 1); pr /= np.linalg.norm(pr, axis=1, keepdims=True); hg = m1-up*(tl*r.uniform(.22, .55, nt*2)+wd)[:, None]; b = np.arange(nt*2)[:, None]*5
+        if hi:
+            K = int(np.clip(30+40*tl.mean()/.3, 26, 76)); put(*_twigs(p0, m1, e, K, r2), 1); h2 = p0*.35+m1*.65; h3 = h2*.4+hg*.6+td*(tl*.10)[:, None]; put(*_twigs(h2, h2*.5+h3*.5-up*.02, h3, K//2, r2, .026), 1); h4 = m1*.4+e*.6; put(*_twigs(h4, h4*.5+(h4+hg-m1)*.5, h4+(hg-m1)*.55+td*(tl*.12)[:, None], K//2, r2, .025), 1); wd = wd*.16; hg = m1-up*.012
+        vv = np.stack([p0, m1+pr*wd[:, None], e, m1-pr*wd[:, None], hg], 1).reshape(-1, 3); put(vv, np.concatenate([b+[0, 1, 2, 3], b+[0, 4, 2, 2]]), 1)
         if snow and L > .3 and r.random() < .92:
             c = np.sin(np.pi*np.clip(s*.94+.05, 0, 1)); wv = .03+.17*L*c**.8*r.uniform(.5, 1.05); th = (.02+.050*L*c)*snow*r.uniform(.4, 1.3); rows = []
             for u in (-1, -.55, 0, .55, 1): rows.append(sp+np.concatenate([n2[None]*(u*wv*r.uniform(.6, 1.3, 9))[:, None], (th*(1-u*u)-.45*wv*u*u+.008)[:, None]], 1))
-            g = np.stack(rows, 1); keep = r.random(9) < .86; i = np.arange(45).reshape(9, 5); fq = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1); put(g.reshape(-1, 3), fq[keep[:-1]].reshape(-1, 4), 2)
-    t = np.linspace(0, 1, 14); an = np.linspace(0, 2*np.pi, 13)[:-1]; cr = (fat*H*.42*(1-t)**.95*(1-np.exp(-t*14)))[:, None]*(1+.35*r.normal(0, 1, (14, 12))); zc = (zb0+(1-zb0)*t)[:, None]*H-.25*cr; v = np.stack([cr*np.cos(an), cr*np.sin(an), zc], -1).reshape(-1, 3); i = np.arange(14*12).reshape(14, 12); j = np.roll(i, -1, 1); put(v, np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4), 1)
+            g = np.stack(rows, 1); keep = r.random(9) < .86
+            if hi:                                            # 둥글게 뭉친 눈: 폭과 두께가 잡음을 따라 0까지 잦아듦. 잔가지에도 조금씩
+                q_ = np.linspace(.02, .985, 40); C = np.stack([np.interp(q_, s, sp[:, j]) for j in range(3)], 1); k_ = np.clip(.42+1.5*fnoise(q_*L*4.2+k*7.1, q_*0+k*3.3, 1., 31, 3), 0, 1.15)**.8*np.clip(np.minimum(q_/.07, (1-q_)/.05), 0, 1)**.5; c_ = np.sin(np.pi*np.clip(q_*.94+.05, 0, 1)); wv2 = (.02+.105*L*c_**.8)*k_*r2.uniform(.75, 1.1); th2 = (.022+.050*L*c_)*snow*r2.uniform(.7, 1.25)*k_; g2 = _pillow(C, np.repeat(np.append(n2, 0.)[None], 40, 0), wv2, th2); g2 = g2+(.010*fnoise(g2[..., 0]*9, g2[..., 1]*9+g2[..., 2]*5, 1., 33, 3)*np.minimum(1, wv2[:, None]/.05))[..., None]*np.array([.4, .4, 1.]); put(g2.reshape(-1, 3), grid(40, 9), 2)
+                on = np.where(r2.random(nt*2) < .62)[0]
+                for j_ in on:
+                    q3 = np.linspace(.0, r2.uniform(.5, .95), 9)[:, None]; C3 = (1-q3)**2*p0[j_]+2*q3*(1-q3)*m1[j_]+q3*q3*e[j_]; k3 = np.sin(np.pi*np.linspace(.06, 1, 9))**.6*np.clip(.75+.9*r2.normal(0, .35, 9), .2, 1.4); sd3 = np.array([td[j_, 1], -td[j_, 0], 0.]); sd3 /= np.linalg.norm(sd3)+1e-9; put(_pillow(C3, np.repeat(sd3[None], 9, 0), (.013+.05*tl[j_])*k3*r2.uniform(.6, 1.2), (.008+.030*tl[j_])*k3*snow, .5, 5).reshape(-1, 3), grid(9, 5), 2)
+                continue
+            i = np.arange(45).reshape(9, 5); fq = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1); put(g.reshape(-1, 3), fq[keep[:-1]].reshape(-1, 4), 2)
+    t = np.linspace(0, 1, 14); an = np.linspace(0, 2*np.pi, 13)[:-1]; cr = (fat*H*(.22 if hi else .42)*(1-t)**.95*(1-np.exp(-t*14)))[:, None]*(1+.35*r.normal(0, 1, (14, 12))); zc = (zb0+(1-zb0)*t)[:, None]*H-.25*cr; v = np.stack([cr*np.cos(an), cr*np.sin(an), zc], -1).reshape(-1, 3); i = np.arange(14*12).reshape(14, 12); j = np.roll(i, -1, 1); put(v, np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4), 1)
     return np.concatenate(Vv), np.concatenate(Ff), np.concatenate(M)
 def tree_mats(dark=1.):
     def bk(n, p): co = n.obj(); g = n.noise(22, 6, .7, .5, co=n.map(co, (1, 1, .25))); n.set(p, "Base Color", n.mix(g, (.016*dark, .013*dark, .011*dark), (.075*dark, .062*dark, .052*dark))); n.set(p, "Normal", n.bump(g, 1., .03))
-    return [mat("bark", (.04, .033, .028), .9, spec=.2, build=bk), mat("needle", (.012*dark, .024*dark, .018*dark), .7, spec=.3), mat("tsnow", (.80, .835, .89), .85)]
-def forest(rects, n, seed=0, clear=None, H=(8, 15), variants=4, snow=1., mats=None, avoid=()):
-    """rects: [(x0,x1,y0,y1)] 안에 나무 n그루"""
+    return [mat("bark", (.04, .033, .028), .9, spec=.2, build=bk), mat("needle", (.012*dark, .024*dark, .018*dark), .7, spec=.3), mat("tsnow", (.80, .835, .89), .85), mat("needle2", (.020*dark, .036*dark, .024*dark), .55, spec=.35), mat("tsnow2", (.80, .835, .89), .9, build=lambda n, p: n.set(p, "Normal", n.bump(n.noise(70, 5, .7, co=n.obj()), .45, .008)))]
+def forest(rects, n, seed=0, clear=None, H=(8, 15), variants=4, snow=1., mats=None, avoid=(), hi=None):
+    """rects: [(x0,x1,y0,y1)] 안에 나무 n그루. hi(x, y)가 참인 자리는 바늘잎까지 있는 나무 (배치는 같음)"""
+    mh_ = {}
+    def fine(k):
+        if k not in mh_: v, f, mi = conifer(seed*10+k+1, 11., snow, hi=True); d = mh_[k] = mesh_data(f"treehi{k}", v, f, [m[0], m[3], m[4]], False, midx=mi); q = (mi != 1); d.polygons.foreach_set("use_smooth", q)
+        return mh_[k]
     m = mats or tree_mats(); rng = np.random.default_rng(seed); me = []
-    for k in range(variants): v, f, mi = conifer(seed*10+k+1, 11., snow); d = mesh_data(f"tree{k}", v, f, m, False, midx=mi); me.append(d)
+    for k in range(0 if hi is True else variants): v, f, mi = conifer(seed*10+k+1, 11., snow); d = mesh_data(f"tree{k}", v, f, m[:3], False, midx=mi); me.append(d)
     A = np.array([(b-a)*(d-c) for a, b, c, d in rects], float); out = []; tries = 0
     while len(out) < n and tries < n*30:
         tries += 1; a, b, c, d = rects[rng.choice(len(rects), p=A/A.sum())]; x, y = rng.uniform(a, b), rng.uniform(c, d); h = rng.uniform(*H)
         if clear and clear(x, y): continue
         if any((x-q[0])**2+(y-q[1])**2 < (1.1+.05*h)**2 for q in out[-400:]) or any((x-q[0])**2+(y-q[1])**2 < q[2]**2 for q in avoid): continue
-        out.append((x, y)); s = h/11.; obj("t", me[rng.integers(variants)], (x, y, -.05), (rng.normal(0, .018), rng.normal(0, .018), rng.uniform(0, 6.28)), (s*rng.uniform(.85, 1.1), s*rng.uniform(.85, 1.1), s))
+        out.append((x, y)); s = h/11.; k = rng.integers(variants); obj("t", fine(k) if hi is True or (hi and hi(x, y)) else me[k], (x, y, -.05), (rng.normal(0, .018), rng.normal(0, .018), rng.uniform(0, 6.28)), (s*rng.uniform(.85, 1.1), s*rng.uniform(.85, 1.1), s))
     return out
 def surround(n=900, seed=0, **k):
     """들판을 둘러싼 숲"""

@@ -52,7 +52,7 @@ def S35():
 # ------------------------------------------------------------ 눈보라 속: 일곱 살의 밤
 def path_(y, k=1.): return .55*k*math.sin(y*.16)
 def storm(seed=5, n=130, x0=-3.0, x1=6.4):
-    world((.0045, .0068, .0125)); ms = tree_mats(.9); rng = np.random.default_rng(seed); forest([(-26, 26, -14, 60)], n*3, seed, clear=lambda x, y: x0 < x < x1, H=(7, 13), mats=ms)
+    world((.0045, .0068, .0125)); ms = tree_mats(.9); rng = np.random.default_rng(seed); forest([(-26, 26, -14, 60)], n*3, seed, clear=lambda x, y: x0 < x < x1, H=(7, 13), mats=ms, hi=True)
 def child_actor(expr=None, **k): return Actor("hood", targets=mh.child(expr or {}), **{"gloves": True, **k})
 def windy(P, wind, t, k=1.):
     """사람 목도리 끝을 바람에 날림 (정지 자세에서 휘어 둠). wind는 몸 좌표"""
@@ -82,7 +82,7 @@ def S36a():
     """먼 길을, 혼자"""
     storm(9, x0=-2.6, x1=3.0); D = 6.8; T = Thing(.45, 1.); v = 1.02; C = child_actor(); sn = snow_mat(); Y1 = D*v+6.2; Field(range(1, 1), pair=False).build(sn, strip=.06, ys=(-8, 26)); C.place(-.35, Y1, -.03, 6).base(arms=16, head=(0, -16, 0), spine=6).done(); m = tree_mats(.9)
     def upd(t): y = t*v; q = y/(.85*2*1.24)+.1; ft, hip, _ = thing.walk(q % 1, .85, 1.52, .17); ft = tuple((x, yy, (l[0]-.08 if not np.isscalar(l) else l-.08, l[1] if not np.isscalar(l) else 0), a) for x, yy, l, a in ft); T.lamp(1., 520.); T.pose((0, y, 0), 0, feet=ft, hip=hip-.02, lean=13, side=1.6*math.sin(q*2*math.pi), arms=((7, 10+12*math.sin(q*2*math.pi), 12), (7, 10-12*math.sin(q*2*math.pi), 12)), head=(4*math.sin(t*1.1), 6, 0), wind=(.30, -.66, t)); return hdpos(T)
-    return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH((1.35, -5.3, .80), (1.15, D*v-4.6, .92), t, D), to=PUSH((.12, 2.2, 1.96), (.05, D*v+3, 1.92), t, D), lens=23.5, dof=5.4, fstop=2.8), spp=26, w=1280, fx=lambda t, f=stormfx(track(upd, D), k=.045, wind=(.9, -4.8, -1.2)): dict(f(t), near=((4.6, 1.5), (4.2, 2.), (3.8, 2.5), (3.4, 3.), (3., 4.), (2.5, 5.))))
+    return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH((1.35, -5.3, .80), (1.15, D*v-4.6, .92), t, D), to=PUSH((.12, 2.2, 1.96), (.05, D*v+3, 1.92), t, D), lens=23.5, dof=5.4, fstop=2.8), spp=26, w=1280, fx=lambda t, f=stormfx(track(upd, D), k=.045, wind=(.9, -4.8, -1.2)): dict(f(t), near=((3.6, 2.), (3.2, 3.), (2.7, 4.), (2.2, 5.))))
 def S36b():
     """앞에서 본 얼굴: 등불. 손을 내민다"""
     storm(5, x0=-2.6, x1=3.0); D = 5.4; T = Thing(.40, 1., strut=False); C = child_actor(); Field(range(1, 1), pair=False, kids=kidtrack(28)).build(snow_mat(), strip=.06, ys=(-8, 26)); C.place(-.42, .0, -.05, 184)
@@ -101,7 +101,7 @@ def S37():
     """아침. 발자국은 한 줄뿐"""
     D = 7.6; rng = np.random.default_rng(3); K = []; y = -3.2
     for i in range(100): sd = 1 if i % 2 else -1; cx = .30*math.sin(y*.33)+.12*math.sin(y*.9+1); K.append((cx+sd*.065+rng.normal(0, .012), y, 180+math.degrees(-math.atan(.10*math.cos(y*.33)))+rng.normal(0, 5)-sd*5, -sd)); y += .33+rng.normal(0, .02)
-    day(5.0, 14, -.8, sun=(1, .74, .50), sky=(.13, .165, .235), soft=1.5); Field(range(1, 1), pair=False, kids=K, drift=.6).build(snow_mat(True), fine=[(-1.0, 1.1, -3.2, 1.6, .007), (-.9, 1., 1.6, 7, .014)], ys=(-8, 34)); forest([(-30, 30, -4, 58)], 420, 12, clear=lambda x, y: abs(x-.2*math.sin(y*.3)) < 2.7+max(0, 5-y)*.55, H=(8, 14), mats=tree_mats(1.))
+    day(5.0, 14, -.8, sun=(1, .74, .50), sky=(.13, .165, .235), soft=1.5); Field(range(1, 1), pair=False, kids=K, drift=.6).build(snow_mat(True), fine=[(-1.0, 1.1, -3.2, 1.6, .007), (-.9, 1., 1.6, 7, .014)], ys=(-8, 34)); forest([(-30, 30, -4, 58)], 420, 12, clear=lambda x, y: abs(x-.2*math.sin(y*.3)) < 2.7+max(0, 5-y)*.55, H=(8, 14), mats=tree_mats(1.), hi=True)
     return dict(dur=D, cam=lambda t: dict(loc=PUSH((.62, -1.25, .52), (.95, -3.1, 2.15), t, D), to=PUSH((.02, 1.6, .02), (.0, 6.2, .45), t, D), lens=29, dof=PUSH((0, 1.2, 0), (0, 2.6, 0), t, D), fstop=4.), step=12, spp=48, fx=lambda t: dict(haze=((.26, .22, .21), 10, 40, .75)))
 def S38():
     """크레용은 검은색뿐이었다"""

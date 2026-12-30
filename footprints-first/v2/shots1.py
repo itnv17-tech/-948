@@ -13,7 +13,7 @@ DAYHZ = ((.115, .138, .172), 26, 110, .62)
 PUSH = lambda a, b, t, d: tuple(np.asarray(a, float)+(np.asarray(b, float)-np.asarray(a, float))*(lambda x: x+.0*x)(t/d))
 def S01():
     """문이 열리면, 발자국 한 쌍이 이쪽을 보고 서 있다"""
-    sn = snow_mat(True); Field(range(1, 41)).build(sn, fine=[(-1.1, 1.1, .20, 3.2, .0065)]); surround(700); day(1.25, 13, -34); dr = room(props=False, hang=0, ang=0, bolt=1., time_=(14, 6, 0), dirt=.4)
+    sn = snow_mat(True); Field(range(1, 41)).build(sn, fine=[(-1.1, 1.1, .20, 3.2, .0065)]); surround(700, hi=True); day(1.25, 13, -34); dr = room(props=False, hang=0, ang=0, bolt=1., time_=(14, 6, 0), dirt=.4)
     def upd(t): set_door(dr, 100*sm(3.3, 4.75, t)-3*sm(4.75, 5.4, t), 1-sm(2.05, 2.4, t))
     D = 10.4; return dict(dur=D, mode="mix", upd=upd, anim=[(48, 60), (78, 132)], hold=[(0, 48), (60, 78)], cam=lambda t: dict(loc=PUSH((.02, -1.62, 1.46), (.01, -1.50, 1.44), max(0, t-5.5), D-5.5), to=(0, .40, .86), lens=21.5, dof=2.9, fstop=5.6), spp=56, w=1600, fx=lambda t: dict(haze=DAYHZ))
 def S02():
@@ -22,7 +22,7 @@ def S02():
     return dict(dur=D, cam=lambda t: dict(loc=PUSH((.66, 2.62, .36), (.52, 2.38, .33), t, D), to=(-.03, .60, .10), lens=31, dof=(-.10, .95, 0), fstop=2.2), step=24, spp=64)
 def S03():
     """그녀 뒤에서: 숲까지 곧게 이어진 한 줄"""
-    sn = snow_mat(); Field(range(1, 41), boots=[(-.62, 1.15, 172, 1), (-.86, 1.62, 5, -1)]).build(sn, fine=[(-1.6, 1.6, .3, 5.5, .009)]); surround(900); day(1.3, 12, -50); screen_box((-5.2, 9.5)); A = Actor("hood"); A.place(-.80, 1.95, -.03, 183).base(arms=41, head=(-6, 3, 0)).done(); D = 11.6
+    sn = snow_mat(); Field(range(1, 41), boots=[(-.62, 1.15, 172, 1), (-.86, 1.62, 5, -1)]).build(sn, fine=[(-1.6, 1.6, .3, 5.5, .009)]); surround(900, hi=True); day(1.3, 12, -50); screen_box((-5.2, 9.5)); A = Actor("hood"); A.place(-.80, 1.95, -.03, 183).base(arms=41, head=(-6, 3, 0)).done(); D = 11.6
     return dict(dur=D, cam=lambda t: dict(loc=PUSH((.30, -.62, 1.66), (.18, .42, 1.60), t, D), to=PUSH((.10, 9, .62), (.0, 14, 1.05), t, D), lens=25), step=16, spp=40, fx=lambda t: dict(haze=DAYHZ, breath=[dict(p=(-.80, 2.22, 1.30), puffs=(.6, 3.4, 6.3, 9.1), size=.34, dr=(.35, -.30), col=(.20, .22, .25), k=.30)]))
 def S04():
     """수직으로 내려다본 흰 들판. 꿰맨 자국 같은 한 줄"""
@@ -42,7 +42,7 @@ def S05():
     return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=(-1.47, -3.62, FLOOR+.105), to=(-1.10, -1.90, FLOOR+.205), lens=26, dof=1.75, fstop=4), spp=28, w=1280, fx=lambda t: dict(beam=[dict(P=s05l(t)[0], A=s05l(t)[1]-s05l(t)[0], inner=9, outer=17, k=.010, col=(1, .86, .62), far=8.)]))
 def S06():
     """눈 덮인 고갯마루의 작은 오두막"""
-    sn = snow_mat(); Field(range(1, 41), boots=[]).build(sn); surround(1100, seed=0); day(.55, 8, -78, amb=.62, sky=(.11, .145, .21)); cabin_out(0, snow=sn); lamp_pole(); screen_box((-5.2, 9.5)); light("AREA", (1.7, .06, 1.42), 16, (1, .60, .26), (1.1, .9), (1.7, 3, .6)); plane("wglow", (1.7, -.10, 1.42), .58, .48, emat("wg", (1, .55, .22), 1.8), (math.radians(90), 0, 0)); m = iron(); cyl("mast", (-2.2, -2.0, 2.4), (-2.2, -2.0, 7.2), .022, m, 10); D = 10.8
+    sn = snow_mat(); Field(range(1, 41), boots=[]).build(sn); surround(1100, seed=0, hi=True); day(.55, 8, -78, amb=.62, sky=(.11, .145, .21)); cabin_out(0, snow=sn); lamp_pole(); screen_box((-5.2, 9.5)); light("AREA", (1.7, .06, 1.42), 16, (1, .60, .26), (1.1, .9), (1.7, 3, .6)); plane("wglow", (1.7, -.10, 1.42), .58, .48, emat("wg", (1, .55, .22), 1.8), (math.radians(90), 0, 0)); m = iron(); cyl("mast", (-2.2, -2.0, 2.4), (-2.2, -2.0, 7.2), .022, m, 10); D = 10.8
     return dict(dur=D, cam=lambda t: dict(loc=PUSH((-17, 33, 9.5), (-15.4, 30.5, 8.9), t, D), to=(1.5, 5.5, 1.6), lens=33), step=30, spp=40, fx=lambda t: dict(haze=((.062, .082, .120), 34, 90, .6)))
 def S07():
     """재는 사람"""
@@ -55,11 +55,11 @@ def S07b():
     return dict(dur=D, cam=lambda t: dict(loc=PUSH((1.50, -.86, z+.40), (1.505, -.80, z+.34), t, D), to=(1.535, -.545, z), lens=40, dof=(1.53, -.55, z+.012), fstop=2.8), step=36, spp=64)
 def S08():
     """붉은 깃발의 줄을 따라 앞으로"""
-    sn = snow_mat(); Field(range(1, 41), boots=her_boots()).build(sn, fine=[(-.8, 2.4, 2.2, 13, .012)]); surround(900); day(1.0, 9, -74, amb=.8, sky=(.13, .165, .225)); fm = flag_mats(); [flag(i, fm, wave=.25, t=i*.7) for i in range(1, 41)]; D = 7.0
+    sn = snow_mat(); Field(range(1, 41), boots=her_boots()).build(sn, fine=[(-.8, 2.4, 2.2, 13, .012)]); surround(900, hi=True); day(1.0, 9, -74, amb=.8, sky=(.13, .165, .225)); fm = flag_mats(); [flag(i, fm, wave=.25, t=i*.7) for i in range(1, 41)]; D = 7.0
     return dict(dur=D, cam=lambda t: dict(loc=PUSH((-.62, 2.6, .92), (-.50, 5.6, .98), t, D), to=PUSH((.62, 13, .55), (.35, 20, .72), t, D), lens=27, dof=6., fstop=4), step=6, spp=32, fx=lambda t: dict(haze=((.092, .118, .162), 26, 110, .62)))
 def S09():
     """숲 안쪽에서 그녀를 본다"""
-    sn = snow_mat(); F = Field(range(26, 41), boots=her_boots(78, 109)).build(sn, ys=(40, 80.)); dk = tree_mats(.8); surround(800, seed=0, avoid=[(.1, y_, 2.2) for y_ in range(79, 89, 2)]+[(-2.2, 78.4, 1.6), (1.95, 77.6, 1.6), (3.0, 76.4, 3.0), (-3.9, 80.6, 1.8), (3.3, 80.2, 1.8)]); rng = np.random.default_rng(5); bk = dk[0]
+    sn = snow_mat(); F = Field(range(26, 41), boots=her_boots(78, 109)).build(sn, ys=(40, 80.)); dk = tree_mats(.8); surround(800, seed=0, hi=True, avoid=[(.1, y_, 2.2) for y_ in range(79, 89, 2)]+[(-2.2, 78.4, 1.6), (1.95, 77.6, 1.6), (3.0, 76.4, 3.0), (-3.9, 80.6, 1.8), (3.3, 80.2, 1.8)]); rng = np.random.default_rng(5); bk = dk[0]
     it = []
     for x, y, r in ((-2.15, 78.4, .20), (1.95, 77.6, .15), (-.95, 81.0, .085), (3.3, 80.2, .22), (-3.9, 80.6, .24), (.62, 83.3, .05), (1.55, 82.2, .10)): z = np.linspace(-.3, 7, 26); it.append((np.stack([x+.03*np.sin(z*1.1+x), y+.03*np.sin(z*.9), z], 1), r*(1-z*.035)*(1+.35*np.exp(-np.clip(z, 0, 9)*4))))
     tubes("trunks", it, bk, 20); br = []
