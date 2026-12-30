@@ -115,7 +115,7 @@ def S18():
     return dict(dur=D, mode="anim", step=2, upd=upd, cam=cam, spp=24, w=1280)
 def S19():
     """올려다보지 않는 얼굴"""
-    night(amb=1.5); A = Actor("hood", mh.face(open_=.62, inner=.9, mouth=.16)); D = 8.4; surround(300); L1 = light("AREA", (0, 0, 0), 1.35, (1, .84, .62), .14); L2 = light("AREA", (0, 0, 0), 1.5, (.45, .65, 1), .5); y = 15.9
+    night(amb=1.5); A = Actor("hood", mh.face(open_=.62, inner=.9, mouth=.07)); D = 8.4; surround(300); L1 = light("AREA", (0, 0, 0), 1.35, (1, .84, .62), .14); L2 = light("AREA", (0, 0, 0), 1.5, (.45, .65, 1), .5); y = 15.9
     def upd(t):
         tr = .5*math.sin(t*19)+.35*math.sin(t*31); up_ = sm(3.3, 3.8, t)*(1-sm(4.5, 4.7, t)); br = math.sin(t*2.9); A.place(1.05, y, 0, 180).base(arms=36, head=(2+.25*tr, 9-2.5*up_+.3*br, .6*math.sin(t*.7)), spine=5, breath=1.1*br, look=(1.5*math.sin(t*.9), 7-10*up_+.5*math.sin(t*3.1))); A.done(); e = A.world(A.B.at("eye.L")*.5+A.B.at("eye.R")*.5); fl = 1+.10*math.sin(t*8.3)*math.sin(t*3.1); L1.data.energy = 1.35*fl; L1.location = e+V(-.10, .62, -.50); L1.rotation_euler = Vector(e-V(*L1.location)).to_track_quat("-Z", "Y").to_euler(); L2.location = e+V(.55, -.55, .30); L2.rotation_euler = Vector(e-V(*L2.location)).to_track_quat("-Z", "Y").to_euler()
     A.place(1.05, y, 0, 180).base().done(); e0 = A.world(A.B.at("eye.L")*.5+A.B.at("eye.R")*.5)+V(0, .02, -.02); return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH(e0+V(-.26, 1.02, -.03), e0+V(-.22, .86, -.03), t, D), to=e0+V(.0, 0, -.012), lens=56, dof=float(np.linalg.norm(V(-.24, .92, 0))), fstop=2.2), spp=36, w=1440)

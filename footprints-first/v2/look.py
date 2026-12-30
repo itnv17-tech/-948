@@ -18,11 +18,17 @@ def bloom(x, k=.06, thr=1., sizes=(4, 12, 40, 110)):
     return x+o*k
 def tone(x):            # 필름 곡선(ACES 근사, 어두운 쪽을 눌러 줌)
     a, b, c, d, e = 2.51, .03, 2.43, .59, .14; return np.clip(x*(a*x+b)/(x*(c*x+d)+e), 0, 1)
+_gb = {}
+def _grain(h, w, seed):
+    """그레인 6장을 만들어 두고 프레임마다 자리와 방향을 바꿈"""
+    r = np.random.default_rng(seed); k = int(r.integers(6)); M = 96
+    if (h, w, k) not in _gb: g = np.random.default_rng(1000+k).standard_normal((h+M, w+M, 3)).astype(np.float32); g = cv2.GaussianBlur(g, (0, 0), .55*w/1600+.2); g = g*.35+g.mean(2, keepdims=True)*1.1; _gb[(h, w, k)] = g/g.std()
+    y, x = r.integers(0, M, 2); g = _gb[(h, w, k)][y:y+h, x:x+w]; return g[::-1] if r.random() < .5 else g
 def grade(x, expo=1., sat=1., shadow=(.96, 1., 1.06), high=(1.03, 1., .95), bk=.06, thr=1., vig=.35, grain=.02, seed=0, lift=0.):
     x = np.nan_to_num(x, posinf=50, neginf=0)*expo; x = bloom(np.maximum(x, 0), bk, thr); h, w = x.shape[:2]
     if vig: Y, X = np.mgrid[0:h, 0:w]; r = ((X/w-.5)*2)**2*.8+((Y/h-.5)*2)**2*.35; x *= (1-vig*np.clip(r, 0, 1.4)**1.2)[..., None].astype(np.float32)
     y = tone(x*.8); l = (y@np.array([.2126, .7152, .0722], np.float32))[..., None]; y = l+(y-l)*sat; y = y*(np.array(shadow, np.float32)*(1-l)+np.array(high, np.float32)*l); y = np.clip(y, 0, 1)**(1/2.2)
     if grain:
-        g = np.random.default_rng(seed).standard_normal((h, w, 3)).astype(np.float32); g = cv2.GaussianBlur(g, (0, 0), .55*w/1600+.2); g = g*.35+g.mean(2, keepdims=True)*1.1; g /= g.std(); y = y+g*grain*(.35+.9*np.sqrt(np.clip(l, 0, 1))*(1-l*.6))
+        g = _grain(h, w, seed); y = y+g*grain*(.35+.9*np.sqrt(np.clip(l, 0, 1))*(1-l*.6))
     return (np.clip(y+lift, 0, 1)*255+.5).astype(np.uint8)
 def show(p, out, **k): cv2.imwrite(out, grade(read(p), **k)[..., ::-1])

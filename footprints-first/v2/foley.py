@@ -31,11 +31,12 @@ def steps(bus, ts, g=.12, p=0., k0=0, hi=None, alt=.12): [bus.put(t, crunch(k0+i
 def boards(bus, ts, g=.10, p=0.): S = [("265754", 1.07, 1.47), ("265754", 3.22, 3.5), ("265754", 4.22, 4.62), ("265754", 6.34, 6.7), ("164494", 1.37, 1.51)]; [bus.put(t, clip(S[i % 5][0], S[i % 5][1]-.02, S[i % 5][2]+.05, g*(1+.2*rng.normal()), 60, 5200), 1., p) for i, t in enumerate(ts)]
 # ---------------- 숨
 BR = {"out": ("434548", .39, 1.31), "out2": ("434548", 2.29, 2.73), "in": ("434548", 1.52, 1.88), "in2": ("434548", 3.06, 3.51), "long": ("434548", 6.99, 8.61), "sharp": ("434548", 4.21, 5.05), "pair": ("434548", 2.29, 3.55), "run": ("434548", .39, 3.55), "mid": ("434548", 6.16, 6.82)}
-def breath(bus, s, t, k="out", g=.045, p=0., r=1.04, hi=7000): i, a, b = BR[k]; bus.put(at(s, t), clip(i, a-.03, b+.08, g, 160, hi, r=r, fi=.03, fo=.10), 1., p)
+def breath(bus, s, t, k="out", g=.045, p=0., r=1.04, hi=7000): i, a, b = BR[k]; bus.put(at(s, t), clip(i, a-.03, b+.08, g*1.5, 160, hi, r=r, fi=.03, fo=.10), 1., p)
 # ---------------- 배경
+def soft(x, c): return np.tanh(x/c)*c
 def room_(s0, a, s1, b, k=1., stove=1., wind=1., fi=.05, fo=.05):
     d = at(s1, b)-at(s0, a); x = st(filt(rng.standard_normal(n_(d)), 40, 190, 2))*.012*k; x += amb("182899", d, g=.0065*wind*k, lo=60, hi=900, fi=.01, fo=.01)*lfo(n_(d), .12, int(a*10)+3, .4, 1.4)[:, None]
-    if stove: x += amb("410404", d, g=.0055*stove, lo=150, hi=8000, fi=.01, fo=.01); x += st(filt(rng.standard_normal(n_(d)), 60, 260, 2))*.007*stove*lfo(n_(d), 3., 5, .5, 1.2)[:, None]
+    if stove: x += soft(amb("410404", d, g=.012*stove, lo=150, hi=8000, fi=.01, fo=.01), .045*stove); x += st(filt(rng.standard_normal(n_(d)), 60, 260, 2))*.007*stove*lfo(n_(d), 3., 5, .5, 1.2)[:, None]
     am.put(at(s0, a), fade(x, fi, fo))
 def out_(s0, a, s1, b, k=1., i="407014", hi=2600, lo=90, fi=.05, fo=.05, whistle=0.):
     d = at(s1, b)-at(s0, a); x = amb(i, d, g=.020*k, lo=lo, hi=hi, fi=.01, fo=.01)*lfo(n_(d), .2, int(k*10)+int(a*3), .5, 1.35)[:, None]
@@ -44,7 +45,7 @@ def out_(s0, a, s1, b, k=1., i="407014", hi=2600, lo=90, fi=.05, fo=.05, whistle
 TK = [("408741", .44, .60), ("408741", 1.45, 1.60)]
 def ticks(s0, a, s1, b, g=.02, bus=None, hi=6500, lo=200, p=.1, g1=None):
     t0, t1 = at(s0, a), at(s1, b); t = TICK+np.ceil(t0-TICK-1e-6); i = int(round(t-TICK))
-    while t < t1-1e-6: q = (t-t0)/max(t1-t0, 1e-6); i_, c, d = TK[i % 2]; (bus or rm).put(t, clip(i_, c-.005, d, (g if g1 is None else g+(g1-g)*q), lo, hi, r=1. if i % 2 else 1.03), 1., p); t += 1.; i += 1
+    while t < t1-1e-6: q = (t-t0)/max(t1-t0, 1e-6); i_, c, d = TK[i % 2]; (bus or rm).put(t, clip(i_, c-.005, d, (g if g1 is None else g+(g1-g)*q)*(1.8 if g < .1 else 1.), lo, hi, r=1. if i % 2 else 1.03), 1., p); t += 1.; i += 1
 # ---------------- 기계 속 목소리
 def voice(k):
     x, sr = sf.read(f"{SP}/a2/voice/{k}.wav", dtype="float32"); return resample_poly(x, 147, 80)
@@ -52,7 +53,7 @@ def shift(x, f): from scipy.signal import hilbert; return np.real(hilbert(x)*np.
 def radio(x, det=0., lo=330, hi=3100, drive=4., seed=0):
     y = shift(x, det) if det else x; y = filt(y, lo, hi, 3); y = np.tanh(y/np.abs(y).max()*drive)/1.2; y = filt(y, lo*.9, hi*1.05, 2); return norm(y*lfo(len(y), 1.6, seed, .45, 1.15), .1)
 def static(d, g=.02, seed=0):
-    n = n_(d); r = np.random.default_rng(seed); x = filt(r.standard_normal(n), 420, 3400, 2)*(.55+.45*lfo(n, 2.2, seed, 0, 1)); c = np.zeros(n); k = r.integers(0, n, int(d*16)); c[k] = r.standard_normal(len(k))*r.random(len(k))**2*22; x = x+filt(c, 300, 5200); t = np.arange(n)/SR; w = 820+260*np.sin(2*np.pi*.11*t+seed)+90*np.sin(2*np.pi*.43*t); x = x+.16*np.sin(2*np.pi*np.cumsum(w)/SR)*lfo(n, .5, seed+3, 0, 1)**2; return norm(x, .1)*(g/.1)
+    n = n_(d); r = np.random.default_rng(seed); x = filt(r.standard_normal(n), 420, 3400, 2)*(.55+.45*lfo(n, 2.2, seed, 0, 1)); c = np.zeros(n); k = r.integers(0, n, int(d*16)); c[k] = r.standard_normal(len(k))*r.random(len(k))**2*22; x = x+filt(c, 300, 5200); t = np.arange(n)/SR; w = 820+260*np.sin(2*np.pi*.11*t+seed)+90*np.sin(2*np.pi*.43*t); x = x+.16*np.sin(2*np.pi*np.cumsum(w)/SR)*lfo(n, .5, seed+3, 0, 1)**2; return soft(norm(x, .1)*(g/.1), g*4.5)
 def tape(d, g=.010, hum=1.): n = n_(d); t = np.arange(n)/SR; return st(filt(rng.standard_normal(n), 900, 9000)*g*.8+hum*g*(.5*np.sin(2*np.pi*100*t)+.25*np.sin(2*np.pi*300*t+1)+.12*np.sin(2*np.pi*50*t))*(1+.1*np.sin(2*np.pi*4.2*t)))
 def key(bus, t, g=.25, p=0.): bus.put(t, clip("409094", 0, .35, g*.8, 90), 1., p); bus.put(t+.004, clip("404845", 0, .4, g*.6, 60, 5000, r=.8), 1., p); tt = T(.12); bus.put(t, np.sin(2*np.pi*(78*tt+1.4*(1-np.exp(-tt*60))))*np.exp(-tt*42)*g*.7, 1., p)
 TPV = voice("tp"); TPR = reverse(TPV)
@@ -104,7 +105,7 @@ ticks("S26", 0, "S26", 4.02, .30, cl, hi=11000, lo=90, p=0., g1=.42); [cl.put(at
 # S27: 아무 소리도 없음. 그리고 두 번
 am.put(at("S26", 4.6), fade(st(filt(rng.standard_normal(n_(at("S28", .55)-at("S26", 4.6))), 40, 170))*.0050, 1.5, .02)); footfall(rm, at("S27", 2.88), 0, .60, -.12, 2300, 2.); footfall(rm, at("S27", 4.68), 2, .66, .10, 2300, 2.2); rm.put(at("S27", 5.7), clip("398749", .07, 1.13, .085, 80, 1500, r=.42, fo=.4), 1., 0.); breath(cl, "S27", 5.2, "in", .030); rm.put(at("S27", 11.6), clip("398749", .07, .8, .050, 80, 1300, r=.40, fo=.4), 1., .1)
 # S28~S30: 거꾸로 된 목소리, 돌린 테이프
-_t = at("S28", .55); _d = at("S29", 2.62)-_t; _s = static(_d, .055, 4); am.put(_t, fade(_s, .002, .02)*curve(len(_s), [(0, 1.6), (.25, 1.), (4.6, .9), (4.9, .5), (_d, .45)])); rm.put(_t, clip("409094", 0, .3, .30, 100)); vr.put(at("S28", .80), radio(TPR, 60, seed=11, drive=6), .95, .25); vr.put(at("S28", 4.35), radio(TPR, 60, seed=12, drive=6), .70, .2); [breath(cl, "S28", t, k, .060) for t, k in ((.72, "in2"), (2.6, "out2"), (4.0, "in"))]
+_t = at("S28", .55); _d = at("S29", 2.62)-_t; _s = static(_d, .046, 4); am.put(_t, fade(_s, .002, .02)*curve(len(_s), [(0, 1.6), (.25, 1.), (4.6, .9), (4.9, .5), (_d, .45)])); rm.put(_t, clip("409094", 0, .3, .30, 100)); vr.put(at("S28", .80), radio(TPR, 60, seed=11, drive=6), .66, .25); vr.put(at("S28", 4.35), radio(TPR, 60, seed=12, drive=6), .52, .2); [breath(cl, "S28", t, k, .060) for t, k in ((.72, "in2"), (2.6, "out2"), (4.0, "in"))]
 room_("S28", .55, "S31", 0, .7, .7, .5); _q = TPR[:n_(.55)]; vr.put(at("S29", 2.42), radio(warp(TPR[n_(.4):], np.linspace(1, .05, n_(.5))), 40, seed=3), .5, .1); rm.put(at("S29", 1.45), clip("371265", 0, .2, .08, 200), 1., -.1)
 _v = np.concatenate([TPV, TPV]); _rate = np.abs(.55*np.sin(np.linspace(0, 7.5*np.pi, n_(2.5))))*lfo(n_(2.5), 2.5, 4, .5, 1.2); vr.put(at("S29", 2.62), fade(radio(warp(_v, _rate), 0, 200, 2200, 2., 6), .05, .15)*.8, .33, -.1); [rm.put(at("S29", 2.65+k*.41), clip("371265", 0, .15, .045, 300, r=.8+.05*(k % 3)), 1., -.1) for k in range(6)]; breath(cl, "S29", 1.6, "out2", .030); breath(cl, "S29", 5.75, "in", .038)
 key(rm, at("S29", 6.60), .42, .1); _d = at("S30", 6.4)-at("S29", 6.62); _h = tape(_d, .017); am.put(at("S29", 6.62), _h*curve(len(_h), [(0, 0), (.5, 1), (_d-1.2, 1), (_d, 0)])[:, None])
@@ -136,5 +137,5 @@ VON[n_(NAR["tp"]):n_(NAR["tp"])+len(TPV)] = 1
 if __name__ == "__main__":
     N = len(vo.x); L = lambda x: x[:N]
     a = am.x+L(verb(rm.x, ROOM, .55))+L(verb(ex.x, OPEN, .22))+L(verb(cl.x, ROOM, .05)); v = L(verb(vo.x, ROOM, .10, .97))+L(verb(vr.x, ROOM, .45, .9)); [np.save(f"{SP}/a2/{n}.npy", x.astype(np.float32)) for n, x in (("fol", a), ("voc", v), ("von", VON))]
-    for s, d, _ in CUT: i, j = n_(at(s)), n_(at(s)+d); print(f"{s}: sfx {lufs(a[i:j]):.0f} pk {20*np.log10(np.abs(a[i:j]).max()+1e-9):.0f} v {lufs(v[i:j]):.0f}", end=" | ")
+    for s, d, _ in CUT: i, j = n_(at(s)), n_(at(s)+d); q = np.abs(a[i:j]).max(1); print(f"{s}: sfx {lufs(a[i:j]):.0f} pk {20*np.log10(q.max()+1e-9):.0f} @{q.argmax()/SR:.2f} v {lufs(v[i:j]):.0f}", end=" | ")
     print()
