@@ -65,10 +65,16 @@ def storm(seed=5, n=130, x0=-3.0, x1=6.4):
     world((.0045, .0068, .0125)); ms = tree_mats(.9); rng = np.random.default_rng(seed); forest([(-26, 26, -14, 60)], n*3, seed, clear=lambda x, y: x0 < x < x1, H=(7, 13), mats=ms, hi=True)
 def child_actor(expr=None, **k): return Actor("hood", targets=mh.child(expr or {}), **{"gloves": True, **k})
 def windy(P, wind, t, k=1.):
-    """사람 목도리 끝을 바람에 날림 (정지 자세에서 휘어 둠). wind는 몸 좌표"""
-    if not hasattr(P, "_w0"): P._w0 = {n: P.parts[n][0].copy() for n in ("scarfend", "scarfback") if n in P.parts}
+    """사람 목도리 끝을 바람에 날림 (정지 자세에서 휘어 둠). 끝의 술도 함께. wind는 몸 좌표"""
+    fr = P.rigid["fringe"][1].data if "fringe" in P.rigid else None
+    if not hasattr(P, "_w0"):
+        P._w0 = {n: P.parts[n][0].copy() for n in ("scarfend", "scarfback") if n in P.parts}
+        if fr: a = np.zeros(len(fr.points)*3, np.float32); fr.points.foreach_get("position", a); P._f0 = a.reshape(-1, 3).astype(float)
     wx, wy = wind; L = math.hypot(wx, wy)+1e-6; w = V(wx/L, wy/L, 0); n_ = V(-w[1], w[0], 0)
-    for n, v0 in P._w0.items(): top = v0[:, 2].max()-(.10 if n == "scarfback" else 0); ln = np.clip(top-v0[:, 2], 0, None); q = ln/ln.max(); a = np.clip(L*1.15*k, 0, 1.0)*np.clip(q*1.6, 0, 1)*(1+.22*np.sin(t*9)+.12*np.sin(t*17+1)); v = v0.copy(); v[:, 2] = np.where(ln > 0, top-ln*np.cos(a), v0[:, 2]); P.parts[n][0] = v+w[None]*(ln*np.sin(a))[:, None]+n_[None]*(.09*L*q*np.sin(q*6-t*12))[:, None]+V(0, 0, 1)[None]*(.10*L*q*np.sin(q*7-t*10))[:, None]
+    def blow(v0, top, mx): ln = np.clip(top-v0[:, 2], 0, None); q = ln/mx; a = np.clip(L*1.15*k, 0, 1.0)*np.clip(q*1.6, 0, 1)*(1+.22*np.sin(t*9)+.12*np.sin(t*17+1)); v = v0.copy(); v[:, 2] = np.where(ln > 0, top-ln*np.cos(a), v0[:, 2]); return v+w[None]*(ln*np.sin(a))[:, None]+n_[None]*(.09*L*q*np.sin(q*6-t*12))[:, None]+V(0, 0, 1)[None]*(.10*L*q*np.sin(q*7-t*10))[:, None]
+    for n, v0 in P._w0.items():
+        top = v0[:, 2].max()-(.10 if n == "scarfback" else 0); mx = np.clip(top-v0[:, 2], 0, None).max(); P.parts[n][0] = blow(v0, top, mx)
+        if fr and n == "scarfback": fr.points.foreach_set("position", blow(P._f0, top, mx).astype(np.float32).ravel()); fr.update_tag()
 def hdpos(T):
     M = Matrix.LocRotScale(T.root.location, T.root.rotation_euler.to_quaternion(), None)@Matrix.LocRotScale(T.hd.location, T.hd.rotation_quaternion, None); p = np.array(M@Vector((0, .07, 0))); return p, np.array(M@Vector((0, 1.07, 0)))-p
 def track(f, D, n=33):

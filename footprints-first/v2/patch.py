@@ -1,0 +1,15 @@
+"""이미 그린 키프레임의 일부만 다시 그려 붙임 (장면을 조금 고쳤을 때 전체를 다시 그리지 않으려고)
+python patch.py S36c x0,y0,x1,y1 [처음 간격]   좌표는 1920x804 화면 기준. 여러 프로세스로 나눌 때는 처음=번호, 간격=개수"""
+from shots import *
+import OpenEXR
+if __name__ == "__main__":
+    n = sys.argv[1]; x0, y0, x1, y1 = [float(a) for a in sys.argv[2].split(",")]; a, b = (int(v) for v in sys.argv[3:5]) if len(sys.argv) > 4 else (0, 1); d = f"{SP}/r/{n}"; reset(); q = ALL[n](); N, ks, mode = plan(q); w, spp = quality(n, q, len(ks), mode); s = w/1920; T = time.time()
+    for c, i in enumerate(ks[a::b]):
+        f = f"{d}/{i:04d}.exr"; t = f"{d}/{i:04d}_p"; (q.get("upd") or (lambda t: 0))(i/24); setcam(q["cam"](i/24)); C = scene().cycles; C.adaptive_min_samples = min(8, spp); C.adaptive_threshold = .05; C.denoising_prefilter = "FAST"; C.denoising_quality = "BALANCED"; render(t, w, spp, passes=("z",), crop=(x0/1920, x1/1920, 1-y1/804, 1-y0/804), full=True)
+        with OpenEXR.File(f) as A, OpenEXR.File(t+".exr") as B:
+            for p, g in zip(A.parts, B.parts):
+                for k in p.channels:
+                    P, G = p.channels[k].pixels, g.channels[k].pixels; h, W = P.shape[:2]; Y, X = np.mgrid[0:h, 0:W]; e = np.minimum(np.minimum(X-x0*s, x1*s-1-X), np.minimum(Y-y0*s, y1*s-1-Y)); m = np.clip((e-2)/6, 0, 1) if "Depth" not in k and k != "Z" else (e > 5).astype(float); m = m[..., None] if P.ndim == 3 else m
+                    on = m > 0; P[...] = np.where(on, P*(1-m)+np.where(on, G, 0)*m, P).astype(P.dtype)
+            A.write(t+"n.exr")
+        os.remove(t+".exr"); os.replace(t+"n.exr", f); print(n, i, round((time.time()-T)/(c+1), 1), "s", flush=True)
