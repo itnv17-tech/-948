@@ -21,7 +21,10 @@ def mini(x, sway=0.):
     T = Thing(0., 0.); T.root.scale = (.5,)*3; T.pose((x, 1.2, .10), 180, feet=((.15, .25, 0, 0), (-.15, -.2, 0, 0)), hip=1.6, arms=((15, 2, 3), (11, 4, 9)), lean=3); return T
 def S23set(sh=True):
     room(time_=(23, 40, 0), hang=1.3, lamp_on=0, stove_on=.7, rec=(0, .5, False), chairpos=((1.62, -.62, FLOOR), .0)); world((.0035, .006, .014)); wall_light(); light("AREA", (.3, -2.3, 1.9), 3.2, (.55, .72, 1.), .7, (-.14, BACK+.3, .5)); light("AREA", (-2.0, -1.2, .5), 3.0, (1, .34, .09), .3, (-.2, BACK+.3, .5))
-    A = Actor("sweater", FEARF); return A, (mini(9.) if sh else None)
+    A = Actor("sweater", FEARF); only(light("AREA", (.5, -2.2, 1.7), 4.2, (.55, .72, 1.), .6, (-.14, BACK+.3, .7)), A); return A, (mini(9.) if sh else None)
+def only(L, A):
+    """이 조명은 인물만 비춤 (벽의 밝기는 그대로)"""
+    c = bpy.data.collections.new("lit"); [c.objects.link(o) for o in A.P.root.children_recursive if o.type in ("MESH", "CURVES", "CURVE")]; L.light_linking.receiver_collection = c; return L
 def S23():
     """그녀 위의 벽에, 그림자가 걸어 들어온다"""
     A, T = S23set(); D = 12.6; X = [(3.0, 3.18), (5.2, 2.86), (7.6, 2.52)]                      # (걸음 시각, 도착 위치)
@@ -29,11 +32,11 @@ def S23():
         x = 3.75
         for a, b in X: x = lerp(x, b, sm(a, a+.42, t))
         ph = sum(sm(a, a+.42, t) for a, _ in X); bob = .035*math.sin(math.pi*(ph % 1)); T.root.location = (x, 1.2, .10+bob); T.root.rotation_euler = (0, math.radians(1.6*math.sin(ph*math.pi)), math.radians(180))
-        A.place(-.14, BACK+.17, FLOOR, 0).sit(breath=1.0*math.sin(t*1.9), head=(-24+2*math.sin(t*.5), 14, 2), knees=.4); A.done()
-    return dict(dur=D, segs=[(0, 2.95, 8), (2.95, 3.5, 2), (3.5, 5.15, 8), (5.15, 5.7, 2), (5.7, 7.55, 8), (7.55, 8.1, 2), (8.1, 12.6, 8)], mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=(.34, -.34, 1.22), to=(.06, BACK, 1.13), lens=24.5, dof=3.3, fstop=5.6), spp=32, w=1440)
+        j = sum(math.exp(-((t-a-.30)/.16)**2) for a, _ in X); w = sm(9.3, 11.3, t); e = sm(8.9, 9.5, t); A.place(-.14, BACK+.17, FLOOR, 180).sit(breath=1.0*math.sin(t*1.9)+1.2*j, head=(-6+1.5*math.sin(t*.5)-34*w, 17+3*j-27*w, 2), look=(-10*e, 8-1.5*j-14*e), knees=.4); A.done()
+    return dict(dur=D, segs=[(0, 2.95, 8), (2.95, 3.5, 2), (3.5, 5.15, 8), (5.15, 5.7, 2), (5.7, 7.55, 8), (7.55, 8.1, 2), (8.1, 8.85, 8), (8.85, 11.4, 3), (11.4, 12.6, 8)], mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=(.34, -.34, 1.22), to=(.06, BACK, 1.13), lens=24.5, dof=3.3, fstop=5.6), spp=32, w=1440)
 def S24():
     """그림과 그림자"""
-    A, T = S23set(); T.root.location = (2.52, 1.2, .10); T.root.rotation_euler = (0, 0, math.radians(180)); A.place(-.14, BACK+.17, FLOOR, 0).sit(head=(-24, 14, 2)).done(); light("AREA", (.95, -2.6, 1.9), 1.6, (1, .70, .42), .25, (.62, BACK, 1.45)); D = 12.4; z = FLOOR+1.42
+    A, T = S23set(); T.root.location = (2.52, 1.2, .10); T.root.rotation_euler = (0, 0, math.radians(180)); A.place(-.14, BACK+.17, FLOOR, 180).sit(head=(-40, -10, 2), look=(-10, -6)).done(); light("AREA", (.95, -2.6, 1.9), 1.6, (1, .70, .42), .25, (.62, BACK, 1.45)); D = 12.4; z = FLOOR+1.42
     def cam(t):
         a = sm(.0, 5.6, t); b = sm(6.4, 9.4, t); p = lerp(V(.52, BACK+.62, z-.10), V(.60, BACK+.98, z+.01), a); q = lerp(V(.53, BACK, z-.12), V(.62, BACK, z+.0), a); return dict(loc=lerp(p, V(.17, BACK+2.35, z-.12), b), to=lerp(q, V(.14, BACK, z-.08), b), lens=40, dof=float(lerp(lerp(.62, .98, a), 2.35, b)), fstop=4.)
     return dict(dur=D, cam=cam, step=12, spp=56)

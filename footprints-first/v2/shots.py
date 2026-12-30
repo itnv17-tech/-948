@@ -37,8 +37,12 @@ def held(p):
     except (OSError, ValueError): return False
     try: return pid > 0 and "shots.py" in open(f"/proc/{pid}/cmdline").read()
     except OSError: return False
+def pr(x): return {k: (list(map(float, v)) if hasattr(v, "__len__") else float(v)) for k, v in x.items() if v is not None}
+def meta(n, q):
+    """합성기가 읽을 정보: 키프레임 번호, 매 프레임의 카메라와 공기 효과"""
+    N, ks, mode = plan(q); d = f"{SP}/r/{n}"; os.makedirs(d, exist_ok=True); json.dump(dict(frames=N, mode="states" if mode == "still" else mode, keys=ks, cams=[pr(q["cam"](i/24)) for i in range(N)], fx=[js((q.get("fx") or (lambda t: {}))(i/24)) for i in range(N)], cuts=list(q.get("cuts", [])), rep=[[int(round(a*24)), int(round(b*24))] for a, b in q.get("rep", [])], flow=q.get("flow", True), ea=q.get("ea", 1.), z=True), open(f"{d}/meta.json", "w")); return d
 if __name__ == "__main__":
-    n = sys.argv[1]; test = "test" in sys.argv; reset(); q = ALL[n](); N, ks, mode = plan(q); cam = q["cam"]; pr = lambda x: {k: (list(map(float, v)) if hasattr(v, "__len__") else float(v)) for k, v in x.items() if v is not None}
+    n = sys.argv[1]; test = "test" in sys.argv; reset(); q = ALL[n](); N, ks, mode = plan(q); cam = q["cam"]
     if test:
         import post, comp; os.makedirs(f"{SP}/rt", exist_ok=True); json.dump(dict(N=N, keys=len(ks), mode=mode, w=q.get("w", 1600), spp=q.get("spp", 48)), open(f"{SP}/rt/{n}.json", "w")); ts = [float(a) for a in sys.argv[3:]] or [q["dur"]*.05, q["dur"]*.5, q["dur"]*.95]
         for j, t in enumerate(ts):
@@ -47,7 +51,7 @@ if __name__ == "__main__":
             elif mode == "states" and t >= q["states"][1]: reset(); q = ALL[n](int(sum(a <= t for a in q["states"])-1)); cam = q["cam"]
             (q.get("upd") or (lambda t: 0))(t); setcam(cam(t)); f = f"{SP}/rt/{n}_{j}"; os.makedirs(f"{SP}/rt", exist_ok=True); render(f, 768, int(os.environ.get("SPP", "14")), passes=("z",)); im, z = look.read(f+".exr", True); import cv2; im = comp.effects(comp.up(im), z, pr(cam(t)), (q.get("fx") or (lambda t: {}))(t), t); cv2.imwrite(f+".png", cv2.resize(look.grade(im, **post.LOOK.get(n, post.LOOK["*"])), (960, 402), interpolation=cv2.INTER_AREA)[..., ::-1]); print(n, t, "s", round(time.time()-t0, 1))
         sys.exit()
-    d = f"{SP}/r/{n}"; os.makedirs(d, exist_ok=True); json.dump(dict(frames=N, mode="states" if mode == "still" else mode, keys=ks, cams=[pr(cam(i/24)) for i in range(N)], fx=[js((q.get("fx") or (lambda t: {}))(i/24)) for i in range(N)], cuts=list(q.get("cuts", [])), rep=[[int(round(a*24)), int(round(b*24))] for a, b in q.get("rep", [])], flow=q.get("flow", True), ea=q.get("ea", 1.), z=True), open(f"{d}/meta.json", "w")); T = time.time(); c = 0
+    d = meta(n, q); T = time.time(); c = 0
     only = [int(a) for a in os.environ.get("ONLY", "").split(",") if a]; w, spp = quality(n, q, len(ks), mode); w = int(os.environ.get("RW", w)); spp = int(os.environ.get("SPP", spp))
     for i in (only or ks):
         f = f"{d}/{i:04d}"
