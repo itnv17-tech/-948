@@ -49,7 +49,7 @@ def S12b():
     """쌍안경: 맨 끝 깃발 넷 옆에는 아무것도 없다. 빛 가장자리에 가느다란 나무"""
     night(lamp=False, amb=1.3); field(36, fine=[(-.8, 2.7, 57, 72, .012)], refl=0, hole=1.); tree_like(-1.80, 61.6); L = beamset(66.4, r=2.0, power=9000.); D = 8.6; Y = lambda t: 66.4-(66.4-61.9)*sm(3.6, 6.8, t)
     def upd(t): y = Y(t); L.location = (.35+11., y-10, 6.4)
-    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=(4.4, Y(t)-16.2, 5.6), to=(.05, Y(t)+.1, .34), lens=100), spp=24, w=1440)
+    return dict(dur=D, segs=[(0, 0, 1), (3.55, 6.85, 3)], q=(1440, 6), mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=(4.4, Y(t)-16.2, 5.6), to=(.05, Y(t)+.1, .34), lens=100), spp=24, w=1440)
 def S13(gone=False):
     """36번째 깃발. 발자국, 그리고 그 옆의 나무"""
     night(lamp=False, amb=1.3); fl = field(35 if gone else 36, fine=[(-.9, 2.7, 57.5, 66, .009)], refl=0, hole=1.); gone or tree_like(-1.80, 61.6); beamset(61.9); f36 = fl[35]; C = dict(loc=(3.7, 46.6, 5.9), to=(-.22, 62.05, .40), lens=142); r0 = tuple(f36.rotation_euler)
@@ -112,7 +112,7 @@ def S18():
         return V(*K[-1][1])
     def upd(t): j = V(math.sin(t*7.1)+.6*math.sin(t*11.3), 0, math.sin(t*8.7+1)+.5*math.sin(t*13.9))*(.008+.012*sm(5, 7, t)); aimlight(L, eye+V(.17, .22, -.36), tg(t)+j)
     def cam(t): g = tg(t); s = V(.012*math.sin(t*1.9), 0, .010*math.sin(t*2.7+1)); return dict(loc=eye+s, to=lerp(V(.34, lerp(18.4, 20.2, sm(1.6, 3.2, t)), .30), g, .66)+s*.5, lens=lerp(33, 45, sm(2.4, 8, t)), dof=float(np.linalg.norm(g-eye)), fstop=2.8)
-    return dict(dur=D, mode="anim", step=2, upd=upd, cam=cam, spp=24, w=1280)
+    return dict(dur=D, segs=[(0, 3.84, 2), (3.84, 14.6, 3)], mode="anim", step=2, upd=upd, cam=cam, spp=24, w=1280)
 def S19():
     """올려다보지 않는 얼굴"""
     night(amb=1.5); A = Actor("hood", mh.face(open_=.62, inner=.9, mouth=.07)); D = 8.4; surround(300); L1 = light("AREA", (0, 0, 0), 1.35, (1, .84, .62), .14); L2 = light("AREA", (0, 0, 0), 1.5, (.45, .65, 1), .5); y = 15.9

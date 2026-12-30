@@ -166,6 +166,8 @@ class Shot:
             A = s.hazed(a); ks_ = [(A[0], A[1], s.cam(a), 1-t+1e-3)]
             if b != a and not cut and t > 0: B = s.hazed(b); ks_.append((B[0], B[1], s.cam(b), t+1e-3))
             im, D = reproject(ks_, s.cam(i)); im = sharp(im, .25, 1.1); return fly(beams(im, D, s.cam(i), s.fx(i)), D, s.cam(i), s.fx(i), i/FPS)
+        if any(f0 <= a and b <= f1+1 for f0, f1 in s.m.get("rep", [])):          # 물체가 멈춘 구간: 카메라만 움직이므로 깊이 재투영
+            A = s.hazed(a); B = s.hazed(b); im, D = reproject([(A[0], A[1], s.cam(a), 1-t+1e-3), (B[0], B[1], s.cam(b), t+1e-3)], s.cam(i)); im = sharp(im, .25, 1.1); return fly(beams(im, D, s.cam(i), s.fx(i)), D, s.cam(i), s.fx(i), i/FPS)
         im = s.lit(a); D = s.img(a)[1]
         if t > 0 and not cut: im = flowmix(im, s.lit(b), t, s.m.get("ea", 1.)) if s.m.get("flow", True) else im*(1-t)+s.lit(b)*t
         return fly(im.copy(), D, s.cam(i), s.fx(i), i/FPS)

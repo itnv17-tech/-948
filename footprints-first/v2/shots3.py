@@ -7,14 +7,14 @@ def S22():
     dr = room(time_=(23, 11, 0), hang=10, bolt=0.); night(lamp=False); A = Actor("sweater", hide_head=True); D = 2.6; bz = FLOOR+1.02; light("AREA", (-.9, -1.3, 1.9), 7, (1, .62, .34), .3, (.3, -.1, bz)); light("AREA", (1.4, -.7, 1.5), 2.0, (.5, .65, 1), .3, (.3, -.1, bz))
     def upd(t):
         b = sm(.75, 1.15, t); set_door(dr, 0, b); x = -.46+.70+b*.17; r = 1-sm(0, .6, t); o = sm(1.7, 2.4, t); p = V(x+.015*r+.05*o, -.158-.12*r-.07*o, bz-.004-.05*r-.02*o); A.place(.25, -.60, FLOOR, 180).base(arms=40, spine=4, breath=.6*math.sin(t*4)); A.hold("R", A.local(p), (.50, -.62, .60), (.25, -.90, -.35), curl=(42+6*r-14*o, 48-12*r-20*o, 24), thumb=(8, 34, 26, 30), tips=True); A.done()
-    return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=(-.34, -.46, bz+.20), to=(.31, -.10, bz-.005), lens=44, dof=(.33, -.16, bz), fstop=2.8), spp=28, w=1440)
+    return dict(dur=D, segs=[(0, .7, 2), (.7, 1.2, 1), (1.2, 2.6, 2)], mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=(-.34, -.46, bz+.20), to=(.31, -.10, bz-.005), lens=44, dof=(.33, -.16, bz), fstop=2.8), spp=28, w=1440)
 def S22b():
     """방 전체: 문과 시계 앞의 그녀"""
     room(time_=(23, 12, 0), hang=17, rec=(0, .5, False)); night(moon=.02, amb=1.6); field(8, trees=500); A = Actor("sweater", FEARF); D = 6.2; light("AREA", (-1.9, -.7, .5), 5, (1, .30, .07), .3, (0, -1.6, .8))
     def upd(t):
         w = sm(0, 1., t)*.35+np.clip((t-.5)/3.6, 0, 1)*.65; A.place(-.05-.42*w, -1.15-1.15*w, FLOOR, 180-6*w).walk((.62-1.05*w) % 1, .42, head=(4*math.sin(t*.7), 3, 0), arms=50, breath=1.*math.sin(t*2.1)); br = .004*math.sin(t*2.1)
         A.hold("L", V(-.105, -.135-br, 1.17-A.fz), (-1, .10, .42), (0, 1, .1), curl=(16, 26, 14), off=.012, pole=(1, .1, -.9)); A.hold("R", V(.10, -.165-br, 1.10-A.fz), (1, .10, .42), (0, 1, .1), curl=(16, 26, 14), off=.012, pole=(-1, .1, -.9)); A.done()
-    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=(2.42, -3.42, 1.62), to=(-.35, -.55, 1.22), lens=23, dof=3.0, fstop=5.6), spp=28, w=1280)
+    return dict(dur=D, segs=[(0, 4.25, 3), (4.25, 6.2, 8)], mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=(2.42, -3.42, 1.62), to=(-.35, -.55, 1.22), lens=23, dof=3.0, fstop=5.6), spp=28, w=1280)
 
 def mini(x, sway=0.):
     """창밖에 세운 축소 모형: 벽에 그림자를 던짐"""
@@ -30,7 +30,7 @@ def S23():
         for a, b in X: x = lerp(x, b, sm(a, a+.42, t))
         ph = sum(sm(a, a+.42, t) for a, _ in X); bob = .035*math.sin(math.pi*(ph % 1)); T.root.location = (x, 1.2, .10+bob); T.root.rotation_euler = (0, math.radians(1.6*math.sin(ph*math.pi)), math.radians(180))
         A.place(-.14, BACK+.17, FLOOR, 0).sit(breath=1.0*math.sin(t*1.9), head=(-24+2*math.sin(t*.5), 14, 2), knees=.4); A.done()
-    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=(.34, -.34, 1.22), to=(.06, BACK, 1.13), lens=24.5, dof=3.3, fstop=5.6), spp=32, w=1440)
+    return dict(dur=D, segs=[(0, 2.95, 8), (2.95, 3.5, 2), (3.5, 5.15, 8), (5.15, 5.7, 2), (5.7, 7.55, 8), (7.55, 8.1, 2), (8.1, 12.6, 8)], mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=(.34, -.34, 1.22), to=(.06, BACK, 1.13), lens=24.5, dof=3.3, fstop=5.6), spp=32, w=1440)
 def S24():
     """그림과 그림자"""
     A, T = S23set(); T.root.location = (2.52, 1.2, .10); T.root.rotation_euler = (0, 0, math.radians(180)); A.place(-.14, BACK+.17, FLOOR, 0).sit(head=(-24, 14, 2)).done(); light("AREA", (.95, -2.6, 1.9), 1.6, (1, .70, .42), .25, (.62, BACK, 1.45)); D = 12.4; z = FLOOR+1.42
@@ -91,7 +91,7 @@ def S28():
     def upd(t):
         on = sm(.55, .62, t); f = on*(.75+.35*talk(t)); g(.12+2.6*f); L.data.energy = .02+7.5*f; j = sm(.62, .74, t)*(1-sm(.80, 1.5, t)); w = sm(1.0, 1.9, t); b = math.sin(t*3.3); A.place(-.26-.10*sm(.7, 1.3, t), -1.62-.12*sm(.7, 1.3, t), FLOOR, 176-16*w).base(arms=52, head=(-46*w, 1-5*j, 0), spine=2+5*j, breath=1.3*b, look=(-10*w, 0)); br = .004*b
         A.hold("L", V(-.105, -.135-br, 1.17-A.fz+.03*j), (-1, .10, .42), (0, 1, .1), curl=(16, 26, 14), off=.012, pole=(1, .1, -.9)); A.hold("R", V(.10, -.165-br, 1.10-A.fz+.03*j), (1, .10, .42), (0, 1, .1), curl=(16, 26, 14), off=.012, pole=(-1, .1, -.9)); A.done()
-    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.52, -3.56, 1.42), (.50, -3.44, 1.40), t, D), to=(.38, 0, .90), lens=27.5, dof=2.4, fstop=4.), spp=26, w=1280)
+    return dict(dur=D, segs=[(0, .5, 6), (.5, .92, 1), (.92, 5.4, 3)], mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.52, -3.56, 1.42), (.50, -3.44, 1.40), t, D), to=(.38, 0, .90), lens=27.5, dof=2.4, fstop=4.), spp=26, w=1280)
 def S29():
     """테이프를 거꾸로 돌린다"""
     dark(lamp_on=.45, hang=.8, chairpos=((1.2, -1.6, FLOOR), .6)); night(moon=.03, amb=2.0); z = DESK[4]; st = dict(g=None); light("AREA", (2.62, -.62, z+.55), .8, (1, .66, .36), .2, (2.3, -.35, z+.08)); light("AREA", (1.7, -.3, z+.7), .5, (.5, .7, 1.), .3, (2.3, -.35, z+.08)); A = Actor("sweater", hide_head=True); D = 9.0; c = V(2.30, -.40, z+.001); rz = -.10; R2 = np.array([[math.cos(rz), -math.sin(rz)], [math.sin(rz), math.cos(rz)]]); ce = V(*(c[:2]+R2@V(-.103, .055)), z+.103)
@@ -110,13 +110,13 @@ def S30():
     light("SPOT", (2.92, -.72, z+.46), 17, (1, .64, .32), .06, e0+V(0, 0, -.03), spot_size=.9, spot_blend=1.); light("AREA", (1.30, -.45, 1.75), 2.4, (.48, .68, 1.), .45, e0); light("AREA", (1.2, -2.2, 1.9), 3.4, (1, .42, .16), .4, e0)
     def upd(t):
         a = sm(2.2, 2.7, t); b = sm(4.6, 6.4, t); A.expr(1-a, a*(1-b), a*b); n = math.sin(t*2.6)*(1-.8*a+.5*b); up_ = sm(6.0, 7.4, t); A.place(x, y, FLOOR, 180).base(arms=36, head=(-3+20*up_, 8-4*a-3*up_+.2*n, 2*up_), spine=12-2*a, breath=1.0*n, look=(-3+11*up_, 17-6*a-7*up_)); A.done()
-    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH(e0+V(-.28, .74, -.10), e0+V(-.22, .60, -.085), t, D), to=e0+V(-.01, 0, -.024), lens=45, dof=float(PUSH(V(.76, 0, 0), V(.62, 0, 0), t, D)[0]), fstop=2.4), spp=32, w=1280)
+    return dict(dur=D, segs=[(0, 2.1, 5), (2.1, 2.8, 2), (2.8, 4.6, 5), (4.6, 7.5, 3), (7.5, 9.4, 5)], mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH(e0+V(-.28, .74, -.10), e0+V(-.22, .60, -.085), t, D), to=e0+V(-.01, 0, -.024), lens=45, dof=float(PUSH(V(.76, 0, 0), V(.62, 0, 0), t, D)[0]), fstop=2.4), spp=32, w=1280)
 def S31():
     """빗장을 연다"""
     dr = room(time_=(0, 2, 0), hang=1.6, bolt=1., lamp_on=0, stove_on=.7); night(); field(0, trees=0); A = Actor("sweater", hide_head=True); D = 4.6; bz = FLOOR+1.02; light("AREA", (-.9, -1.3, 1.9), 2.2, (1, .62, .34), .3, (.3, -.1, bz)); light("AREA", (1.4, -.7, 1.5), 2.6, (.5, .65, 1), .3, (.3, -.1, bz))
     def upd(t):
         b = 1-sm(1.5, 1.95, t); set_door(dr, 0, b); x = -.46+.70+b*.17; r = 1-sm(.1, 1.1, t); o = sm(2.3, 3.1, t); h = V(.34, -.112, FLOOR+.91); p = lerp(V(x+.015*r, -.158-.12*r, bz-.004-.05*r), h+V(0, -.03, 0), o)+V(0, -.055*math.sin(math.pi*o), 0); tr = .0022*math.sin(t*47)*math.sin(t*6)*(1-o*.5); A.place(.25, -.62, FLOOR, 180).base(arms=40, spine=4, breath=.6*math.sin(t*3)); A.hold("R", A.local(p+V(tr, 0, tr)), (.50, -.62, .60-.5*o), (.25, -.90, -.35), curl=(42+6*r+14*o, 48-12*r+8*o, 24), thumb=(8, 34, 26, 30), tips=True); A.done()
-    return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH((-.36, -.62, bz+.20), (-.33, -.56, bz+.17), t, D), to=(.31, -.10, bz-.03), lens=40, dof=(.33, -.16, bz), fstop=2.8), spp=26, w=1280)
+    return dict(dur=D, segs=[(0, 1.45, 2), (1.45, 2.0, 1), (2.0, 2.3, 3), (2.3, 3.15, 2), (3.15, 4.6, 5)], mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH((-.36, -.62, bz+.20), (-.33, -.56, bz+.17), t, D), to=(.31, -.10, bz-.03), lens=40, dof=(.33, -.16, bz), fstop=2.8), spp=26, w=1280)
 def ribbon(name, P, w, m, wave=.006, end=0., seed=0, lat=(1, 0, 0), th=.008, uk=.25):
     """길을 따라 놓인 목도리 천. end: 해진 정도(0~1)"""
     from scipy.interpolate import CubicSpline; P = np.array(P, float); d = np.append(0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))); k, n = 90, 25; q = np.linspace(0, 1, k); C = CubicSpline(d/d[-1], P)(q); x = np.linspace(-1, 1, n); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); L = np.asarray(lat, float); L = L[None]-T*(T@L)[:, None]; L /= np.linalg.norm(L, axis=1, keepdims=True); N_ = np.cross(T, L); rng = np.random.default_rng(seed); W_ = w*(1+.06*np.sin(q*9+seed)); h = wave*(np.sin(x[None]*4.2+q[:, None]*7+seed)+.6*np.sin(x[None]*9-q[:, None]*13)+.5*np.sin(q[:, None]*29+seed)); X = C[:, None]+L[:, None]*(x[None]*W_[:, None])[..., None]+N_[:, None]*h[..., None]; i = np.arange(k*n).reshape(k, n); f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1)
@@ -137,16 +137,16 @@ def S32():
         set_door(dr, 10+84*(1-(1-np.clip(t/1.7, 0, 1))**3), 0); k = sm(6.6, 10.6, t); T.lamp(1.0*sm(6.2, 7.0, t), 900.); T.pose((0, .98, 0), 0, feet=F_, hip=1.36, lean=3+3*k, tyaw=-62*k, head=(-92*sm(6.4, 10.0, t), 10*k, 0), arms=((4, 2+3*k, 4), (4, 3-4*k, 5))); s = sm(.2, 1.5, t); b = math.sin(t*3.1)
         A.place(-.36+.02*s, -1.12-.32*s, FLOOR, 176).base(arms=44, head=(0, -2-5*sm(1.2, 2.4, t), 0), breath=1.2*b, spine=-1); A.feet((0, .10*math.sin(math.pi*s)*0+.0, .06*math.sin(math.pi*np.clip(t/.8, 0, 1)), 0), (0, 0, .06*math.sin(math.pi*np.clip((t-.7)/.8, 0, 1)), 0)); A.done()
     lt = lamptrack(T, upd, D)
-    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.36, -3.30, 1.44), (.30, -2.92, 1.42), t, D), to=(.14, 0, 1.22), lens=27, dof=3.6, fstop=4.), spp=26, w=1280, fx=lambda t: dict(haze=((.012, .020, .040), 4.6, 9, .85), beam=[dict(P=lt(t)[0], A=lt(t)[1], inner=22, outer=58, k=.055*sm(6.2, 7.2, t), col=(1, .60, .26), far=22.)]))
+    return dict(dur=D, segs=[(0, .8, 1), (.8, 1.8, 2), (1.8, 6.1, 8), (6.1, 10.7, 3)], mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.36, -3.30, 1.44), (.30, -2.92, 1.42), t, D), to=(.14, 0, 1.22), lens=27, dof=3.6, fstop=4.), spp=26, w=1280, fx=lambda t: dict(haze=((.012, .020, .040), 4.6, 9, .85), beam=[dict(P=lt(t)[0], A=lt(t)[1], inner=22, outer=58, k=.055*sm(6.2, 7.2, t), col=(1, .60, .26), far=22.)]))
 def S33():
     """따뜻한 빛 속의 얼굴"""
     room(time_=(0, 3, 0), hang=.9, bolt=0., ang=94, lamp_on=0, stove_on=.7, chairpos=((1.70, -.62, FLOOR), -.25)); night(moon=.02, amb=1.8); A = Actor("sweater", None).exprs(mh.face(open_=.85, inner=.85, brow=.2, mouth=.11), mh.face(open_=.45, inner=1.0, mouth=.10, corner=.12), mh.face(open_=.12, inner=.95, mouth=.07, corner=.30)); D = 8.6; x, y = -.20, -1.30; A.place(x, y, FLOOR, 180).base().done(); e0 = A.world((A.B.at("eye.L")+A.B.at("eye.R"))/2); L = light("AREA", (0, 0, 2), 0, (1, .60, .26), .43, e0); L.data.shape = "DISK"; C_ = light("AREA", (1.0, .5, 2.1), 5.5, (.62, .80, 1.), .4, e0); light("AREA", (-1.7, -1.9, .7), 5, (1, .30, .07), .3, e0)
     def upd(t):
         a = sm(1.4, 3.0, t); b = sm(4.4, 6.8, t); k = sm(.2, 2.6, t); dn = sm(3.2, 6.2, t); p = lerp(lerp(V(1.5, .95, 2.35), V(.05, .55, 2.35), k), V(-.10, -.06, 1.86), dn); L.location = p; L.rotation_euler = Vector(e0-p).to_track_quat("-Z", "Y").to_euler(); L.data.energy = 19*sm(0, 1.4, t)*(1-.45*dn); C_.data.energy = 5.5*(1-.7*k); A.expr(1-a, a*(1-b), a*b); n = math.sin(t*2.7)*(1-.4*b); A.place(x, y, FLOOR, 180).base(arms=36, head=(-4+5*k, -4-8*k+9*dn+.2*n, 0), spine=-1+2*dn, breath=1.1*n, look=(-6*(1-k), -9*k+5*dn)); A.done()
-    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH(e0+V(.27, .98, -.06), e0+V(.20, .74, -.05), t, D), to=e0+V(.012, 0, -.022), lens=50, dof=float(PUSH(V(1.0, 0, 0), V(.76, 0, 0), t, D)[0]), fstop=2.4), spp=32, w=1280, fx=lambda t: dict(breath=[dict(p=(x+.02, y+.30, e0[2]-.10), puffs=(.9, 3.3, 6.0), size=.15, dr=(.30, -.30), col=(.13, .085, .05), k=.13)]))
+    return dict(dur=D, segs=[(0, 8.6, 4)], mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH(e0+V(.27, .98, -.06), e0+V(.20, .74, -.05), t, D), to=e0+V(.012, 0, -.022), lens=50, dof=float(PUSH(V(1.0, 0, 0), V(.76, 0, 0), t, D)[0]), fstop=2.4), spp=32, w=1280, fx=lambda t: dict(breath=[dict(p=(x+.02, y+.30, e0[2]-.10), puffs=(.9, 3.3, 6.0), size=.15, dr=(.30, -.30), col=(.13, .085, .05), k=.13)]))
 def S33b():
     """같은 목도리"""
     night(lamp=False, amb=1.5); D = 5.0; A = Actor("sweater", hide_head=True); y0 = -.78; T = Thing(.45, 0.); T.pose((0, .62, 0), 180, hip=1.30, lean=4, arms=((9, -4, 3), (9, -4, 3))); [setattr(T.o[k], "hide_render", True) for k in ("scarfe0", "scarfe1")]; light("AREA", (.34, -.50, 2.0), 9.5, (1, .60, .26), .43, (.02, -.25, 1.28)).data.shape = "DISK"; light("AREA", (-.9, -.7, 1.7), 1.2, (.5, .68, 1.), .5, (0, -.25, 1.25)); z = 1.265
     O = ribbon("old", [(.115, .16, 2.10), (.110, .02, 1.80), (.100, -.14, 1.50), (.095, -.225, z+.095), (.093, -.255, z+.012), (.093, -.252, z-.085)], .046, knitband("old", .785, .838, L=.95), .003, 1., 3); N_ = ribbon("new", [(-.045, y0+.20, 1.36), (-.060, y0+.29, 1.300), (-.085, -.355, z+.012), (-.093, -.275, z+.020), (-.095, -.232, z-.012), (-.096, -.220, z-.095)], .046, knitband("new", .34, .455, L=.45), .0035, 0., 7)
     def upd(t): n = .0012*math.sin(t*2.4); A.place(0, y0, FLOOR, 180).base(arms=40, spine=10, breath=.4*math.sin(t*2)); A.hold("R", A.local(V(.093, -.262, z-.010+n)), (.45, -.80, .05), (.10, .20, 1), curl=(16, 26, 18), thumb=(26, 10, 10, 12), off=.022); A.hold("L", A.local(V(-.095, -.262, z-.010+n)), (-.45, -.80, .05), (-.10, .20, 1), curl=(16, 26, 18), thumb=(26, 10, 10, 12), off=.022); A.done()
-    return dict(dur=D, mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.0, y0+.02, 1.62), (.0, y0+.07, 1.585), t, D), to=(0, -.235, z+.032), lens=35, dof=(0, -.25, z), fstop=2.8), spp=36, w=1440)
+    return dict(dur=D, segs=[(0, 9, 8)], q=(1440, 6), mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.0, y0+.02, 1.62), (.0, y0+.07, 1.585), t, D), to=(0, -.235, z+.032), lens=35, dof=(0, -.25, z), fstop=2.8), spp=36, w=1440)

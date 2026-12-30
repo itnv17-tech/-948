@@ -13,6 +13,8 @@ def js(x):
 def plan(q):
     N = int(round(q["dur"]*24)); mode = q.get("mode", "keys"); st = q.get("step", 24)
     if mode == "still": return N, [0], mode
+    if "segs" in q:                        # 움직임이 있는 구간은 촘촘히, 가만히 있는 구간은 성기게 [(시작 초, 끝 초, 간격)]
+        k = set([0, N-1]); [k.update(range(int(round(a*24)), min(N-1, int(round(b*24)))+1, st_)) for a, b, st_ in q["segs"]]; return N, sorted(k), "anim"
     if mode == "states": return N, [int(round(a*24)) for a in q["states"]], mode
     if mode == "loop": return N, list(range(q["period"])), "loop"
     if mode == "mixa":
@@ -25,6 +27,7 @@ def plan(q):
 def quality(n, q, k, mode):
     """본 렌더의 (폭, 표본 수). 잡음 제거와 빛 트리 덕분에 적은 표본으로 충분함 (t_q.py로 확인)"""
     if mode == "still": return 1920, 32
+    if "q" in q: return q["q"]
     return (1280, 5 if n in ("S19", "S25", "S30", "S33") else 4) if k > 26 else (1600, 10) if k > 6 else (1600, 16)
 def held(p):
     """다른 프로세스가 지금 그리고 있는 프레임인지. 죽은 프로세스의 잠금은 무시"""
@@ -42,7 +45,7 @@ if __name__ == "__main__":
             elif mode == "states" and t >= q["states"][1]: reset(); q = ALL[n](int(sum(a <= t for a in q["states"])-1)); cam = q["cam"]
             (q.get("upd") or (lambda t: 0))(t); setcam(cam(t)); f = f"{SP}/rt/{n}_{j}"; os.makedirs(f"{SP}/rt", exist_ok=True); render(f, 768, int(os.environ.get("SPP", "14")), passes=("z",)); im, z = look.read(f+".exr", True); import cv2; im = comp.effects(comp.up(im), z, pr(cam(t)), (q.get("fx") or (lambda t: {}))(t), t); cv2.imwrite(f+".png", cv2.resize(look.grade(im, **post.LOOK.get(n, post.LOOK["*"])), (960, 402), interpolation=cv2.INTER_AREA)[..., ::-1]); print(n, t, "s", round(time.time()-t0, 1))
         sys.exit()
-    d = f"{SP}/r/{n}"; os.makedirs(d, exist_ok=True); json.dump(dict(frames=N, mode="states" if mode == "still" else mode, keys=ks, cams=[pr(cam(i/24)) for i in range(N)], fx=[js((q.get("fx") or (lambda t: {}))(i/24)) for i in range(N)], cuts=list(q.get("cuts", [])), flow=q.get("flow", True), ea=q.get("ea", 1.), z=True), open(f"{d}/meta.json", "w")); T = time.time(); c = 0
+    d = f"{SP}/r/{n}"; os.makedirs(d, exist_ok=True); json.dump(dict(frames=N, mode="states" if mode == "still" else mode, keys=ks, cams=[pr(cam(i/24)) for i in range(N)], fx=[js((q.get("fx") or (lambda t: {}))(i/24)) for i in range(N)], cuts=list(q.get("cuts", [])), rep=[[int(round(a*24)), int(round(b*24))] for a, b in q.get("rep", [])], flow=q.get("flow", True), ea=q.get("ea", 1.), z=True), open(f"{d}/meta.json", "w")); T = time.time(); c = 0
     only = [int(a) for a in os.environ.get("ONLY", "").split(",") if a]; w, spp = quality(n, q, len(ks), mode); w = int(os.environ.get("RW", w)); spp = int(os.environ.get("SPP", spp))
     for i in (only or ks):
         f = f"{d}/{i:04d}"
