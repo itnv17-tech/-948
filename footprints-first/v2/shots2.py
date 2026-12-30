@@ -33,7 +33,7 @@ MC = dict(loc=(2.06, -1.98, 1.50), to=(.47, 8, 1.02), lens=31, dof=12., fstop=4.
 MC2 = (2.03, -1.80, 1.49); NHZ = ((.0060, .0100, .0210), 26, 30, .82)
 def S12():
     """아홉 시"""
-    master(21, 0, 36, (-1.80, 61.6)); D = 4.6; return dict(dur=D, cam=lambda t: dict(MC, loc=PUSH(MC["loc"], MC2, t, D)), step=28, spp=64, fx=lambda t: dict(haze=NHZ))
+    master(21, 0, 36, (-1.80, 61.6)); D = 4.6; return dict(dur=D, cam=lambda t: dict(MC, loc=PUSH(MC["loc"], MC2, t, D)), step=14, spp=64, fx=lambda t: dict(haze=NHZ))
 def beamset(y, x=.35, r=1.35, power=5200.):
     """관측소 탐조등: 오두막 쪽에서 낮게 비춤"""
     p = V(x+11., y-10, 6.4); return light("SPOT", p, power, (1, .97, .90), .05, (x, y, 0), spot_size=2*math.atan(r/np.linalg.norm(p-V(x, y, 0))), spot_blend=.22)

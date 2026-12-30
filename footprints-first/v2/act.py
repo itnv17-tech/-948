@@ -61,6 +61,13 @@ class Actor:
         gp = kn-w+n*off
         if tips: keep = dict(B.R0), B.move.copy(); B.R0 = {}; B.move = np.zeros(3); s.fingers(sd, sp, thumb); gp = (B.at(f"finger2-3.{sd}", "tail")+B.at(f"finger3-3.{sd}", "tail"))*.3+B.at(f"finger1-3.{sd}", "tail")*.4-w; B.R0, B.move = keep; B.solve()
         R = fr(F, N)@fr(hd, n).T; m = 1 if sd == "L" else -1; s.reach(sd, np.asarray(p, float)-R@gp, pole or (m*.9, .7, -.5), R); s.fingers(sd, sp, thumb); return s
+    def let_go(s, sd, w, grab):
+        """grab()이 놓은 손을 지금의 기본 자세로 w만큼 되돌림 (0=잡고 있음, 1=팔을 내림). 물건을 놓는 동작에 씀"""
+        from scipy.spatial.transform import Rotation as Q, Slerp
+        B = s.B; f = [n for n in B.names if n.startswith("finger") and n.endswith("."+sd)]; get = lambda: (B.at("wrist."+sd), B.M[B.ix["wrist."+sd]].copy(), B.at("lowerarm01."+sd)-(B.at("upperarm01."+sd)+B.at("wrist."+sd))/2, {n: B.R0.get(n, np.eye(3)) for n in f}); mix = lambda a, b: Slerp([0, 1], Q.from_matrix(np.stack([a, b])))(w).as_matrix()
+        a = get(); grab()
+        if w <= 0: return s
+        b = get(); s.reach(sd, b[0]*(1-w)+a[0]*w, b[2]*(1-w)+a[2]*w, mix(b[1], a[1])); [B.R0.__setitem__(n, mix(b[3][n], a[3][n])) for n in f]; B.solve(); return s
     # ---- 표정 바꾸기
     def exprs(s, *ex):
         """표정 여러 개를 준비: expr(무게들)로 섞음"""

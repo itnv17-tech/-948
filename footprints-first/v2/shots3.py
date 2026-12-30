@@ -114,12 +114,18 @@ def S30():
     def upd(t):
         a = sm(2.2, 2.7, t); b = sm(4.6, 6.4, t); A.expr(1-a, a*(1-b), a*b); n = math.sin(t*2.6)*(1-.8*a+.5*b); up_ = sm(6.0, 7.4, t); A.place(x, y, FLOOR, 180).base(arms=36, head=(-3+20*up_, 8-4*a-3*up_+.2*n, 2*up_), spine=12-2*a, breath=1.0*n, look=(-3+11*up_, 17-6*a-7*up_)); A.done()
     return dict(dur=D, segs=[(0, 2.1, 5), (2.1, 2.8, 2), (2.8, 4.6, 5), (4.6, 7.5, 3), (7.5, 9.4, 5)], mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH(e0+V(-.28, .74, -.10), e0+V(-.22, .60, -.085), t, D), to=e0+V(-.01, 0, -.024), lens=45, dof=float(PUSH(V(.76, 0, 0), V(.62, 0, 0), t, D)[0]), fstop=2.4), spp=32, w=1280)
+def opening(t):
+    """빗장을 푼 문이 열리는 각도. t=0이 S31에서 S32로 넘어가는 컷 (움직이는 중에 컷이 넘어감)"""
+    return 94*sm(-.4, 2.8, t)
+def grip(a):
+    """문이 a도 열렸을 때 문고리를 쥐는 자리"""
+    a = math.radians(a); x, y = .80, -.142; return V(-.46+x*math.cos(a)+y*math.sin(a), y*math.cos(a)-x*math.sin(a), FLOOR+.91)
 def S31():
     """빗장을 연다"""
     dr = room(time_=(0, 2, 0), hang=1.6, bolt=1., lamp_on=0, stove_on=.7); night(); field(0, trees=0); A = Actor("sweater", hide_head=True); D = 4.6; bz = FLOOR+1.02; light("AREA", (-.9, -1.3, 1.9), 2.2, (1, .62, .34), .3, (.3, -.1, bz)); light("AREA", (1.4, -.7, 1.5), 2.6, (.5, .65, 1), .3, (.3, -.1, bz))
     def upd(t):
-        b = 1-sm(1.5, 1.95, t); set_door(dr, 0, b); x = -.46+.70+b*.17; r = 1-sm(.1, 1.1, t); o = sm(2.3, 3.1, t); h = V(.34, -.112, FLOOR+.91); p = lerp(V(x+.015*r, -.158-.12*r, bz-.004-.05*r), h+V(0, -.03, 0), o)+V(0, -.055*math.sin(math.pi*o), 0); tr = .0022*math.sin(t*47)*math.sin(t*6)*(1-o*.5); A.place(.25, -.62, FLOOR, 180).base(arms=40, spine=4, breath=.6*math.sin(t*3)); A.hold("R", A.local(p+V(tr, 0, tr)), (.50, -.62, .60-.5*o), (.25, -.90, -.35), curl=(42+6*r+14*o, 48-12*r+8*o, 24), thumb=(8, 34, 26, 30), tips=True); A.done()
-    return dict(dur=D, segs=[(0, 1.45, 2), (1.45, 2.0, 1), (2.0, 2.3, 3), (2.3, 3.15, 2), (3.15, 4.6, 5)], mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH((-.36, -.62, bz+.20), (-.33, -.56, bz+.17), t, D), to=(.31, -.10, bz-.03), lens=40, dof=(.33, -.16, bz), fstop=2.8), spp=26, w=1280)
+        b = 1-sm(1.5, 1.95, t); a = opening(t-D); set_door(dr, a, b); x = -.46+.70+b*.17; r = 1-sm(.1, 1.1, t); o = sm(2.3, 3.1, t); p = lerp(V(x+.015*r, -.158-.12*r, bz-.004-.05*r), grip(a), o)+V(0, -.055*math.sin(math.pi*o), 0); tr = .0022*math.sin(t*47)*math.sin(t*6)*(1-o*.5); A.place(.25, -.62, FLOOR, 180).base(arms=40, spine=4, breath=.6*math.sin(t*3)); A.hold("R", A.local(p+V(tr, 0, tr)), (.50, -.62, .60-.5*o), (.25, -.90, -.35), curl=(42+6*r+14*o, 48-12*r+8*o, 24), thumb=(8, 34, 26, 30), tips=True); A.done()
+    return dict(dur=D, segs=[(0, 1.45, 2), (1.45, 2.0, 1), (2.0, 2.3, 3), (2.3, 3.15, 2), (3.15, 4.6, 5)], more=list(range(101, 110)), mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH((-.36, -.62, bz+.20), (-.33, -.56, bz+.17), t, D), to=(.31, -.10, bz-.03), lens=40, dof=(.33, -.16, bz), fstop=2.8), spp=26, w=1280)
 def ribbon(name, P, w, m, wave=.006, end=0., seed=0, lat=(1, 0, 0), th=.008, uk=.25):
     """길을 따라 놓인 목도리 천. end: 해진 정도(0~1)"""
     from scipy.interpolate import CubicSpline; P = np.array(P, float); d = np.append(0, np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))); k, n = 90, 25; q = np.linspace(0, 1, k); C = CubicSpline(d/d[-1], P)(q); x = np.linspace(-1, 1, n); T = np.gradient(C, axis=0); T /= np.linalg.norm(T, axis=1, keepdims=True); L = np.asarray(lat, float); L = L[None]-T*(T@L)[:, None]; L /= np.linalg.norm(L, axis=1, keepdims=True); N_ = np.cross(T, L); rng = np.random.default_rng(seed); W_ = w*(1+.06*np.sin(q*9+seed)); h = wave*(np.sin(x[None]*4.2+q[:, None]*7+seed)+.6*np.sin(x[None]*9-q[:, None]*13)+.5*np.sin(q[:, None]*29+seed)); X = C[:, None]+L[:, None]*(x[None]*W_[:, None])[..., None]+N_[:, None]*h[..., None]; i = np.arange(k*n).reshape(k, n); f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1)
@@ -136,11 +142,19 @@ def lamptrack(T, upd, D, n=45):
 def S32():
     """문이 열린다. 문틀을 꽉 채운 검은 등"""
     dr = room(time_=(0, 3, 0), hang=.7, bolt=0., lamp_on=0, stove_on=.7, chairpos=((1.70, -.62, FLOOR), -.25)); night(moon=.02, amb=1.8); field(0, fine=[(-1., 1., .25, 2.4, .011)], trees=600); T = Thing(.6, 0.); A = Actor("sweater", FEARF); D = 11.0; F_ = ((.17, 0, -.150, 0), (-.17, 0, -.150, 0)); light("AREA", (-1.9, -.9, .55), 3.5, (1, .30, .07), .3, (-.3, -1.6, 1.)); light("AREA", (1.9, .9, 2.0), 7, (.62, .80, 1.), .35, (.1, .95, 1.4)); light("AREA", (.75, -1.7, 1.25), 5, (1, .56, .28), .4, (0, .95, 1.55))
+    from scipy.interpolate import PchipInterpolator as PC
+    K = [-.4, 0, .35, .7, 1.0, 1.3, 1.7, 2.1, 2.6, 3.5]; G = lambda t, o: grip(opening(t))[:2]+np.array(o); path = PC(K, [G(-.4, (-.21, -.42)), G(0, (-.21, -.42)), G(.35, (-.22, -.44)), G(.7, (-.235, -.46)), G(1.0, (-.24, -.475)), G(1.3, (-.235, -.49)), (-.325, -1.31), (-.34, -1.40), (-.34, -1.44), (-.34, -1.44)])
+    ST = dict(L=[(-9, -8.9), (.05, .42), (.92, 1.32), (1.75, 2.15)], R=[(-9, -8.9), (.50, .88), (1.36, 1.74), (2.2, 2.55)])                       # 발을 떼고 딛는 시각: 뒤로 네댓 걸음
+    def foot(sd, t):
+        """디딘 발은 바닥에 붙어 있고 몸만 지나감. 몸 좌표의 (앞뒤좌우 이동, 높이)"""
+        q = ST[sd]; pos = lambda i: path(np.clip((max(q[i][1], -.4)+(q[i+1][0] if i+1 < len(q) else 3.5))/2, -.4, 3.5)); i = max(k for k, (a, b) in enumerate(q) if t >= a); a, b = q[i]; u = np.clip((t-a)/(b-a), 0, 1); w = pos(i) if i == 0 else lerp(pos(i-1), pos(i), sm(0, 1, u)); d = w-path(t); return (-d[0], -d[1], .05*math.sin(math.pi*u), 0)
     def upd(t):
-        set_door(dr, 10+84*(1-(1-np.clip(t/1.7, 0, 1))**3), 0); k = sm(6.6, 10.6, t); T.lamp(1.0*sm(6.2, 7.0, t), 900.); T.pose((0, .98, 0), 0, feet=F_, hip=1.36, lean=3+3*k, tyaw=-62*k, head=(-92*sm(6.4, 10.0, t), 10*k, 0), arms=((4, 2+3*k, 4), (4, 3-4*k, 5))); s = sm(.2, 1.5, t); b = math.sin(t*3.1)
-        A.place(-.36+.02*s, -1.12-.32*s, FLOOR, 176).base(arms=44, head=(0, -2-5*sm(1.2, 2.4, t), 0), breath=1.2*b, spine=-1); A.feet((0, .10*math.sin(math.pi*s)*0+.0, .06*math.sin(math.pi*np.clip(t/.8, 0, 1)), 0), (0, 0, .06*math.sin(math.pi*np.clip((t-.7)/.8, 0, 1)), 0)); A.done()
+        an = opening(t); set_door(dr, an, 0); k = sm(6.6, 10.6, t); T.lamp(1.0*sm(6.2, 7.0, t), 900.); T.pose((0, .98, 0), 0, feet=F_, hip=1.36, lean=3+3*k, tyaw=-62*k, head=(-92*sm(6.4, 10.0, t), 10*k, 0), arms=((4, 2+3*k, 4), (4, 3-4*k, 5))); b = math.sin(t*3.1)
+        x, y = path(min(t, 3.5)); g = sm(1.25, 2.05, t); A.place(x, y, FLOOR, 180-4*sm(.6, 2.2, t)).base(arms=44, head=(0, 5-7*sm(.4, 1.4, t)-5*sm(1.4, 2.6, t), 0), breath=1.2*b, spine=9-10*sm(.3, 1.9, t)); A.feet(foot("L", t), foot("R", t))
+        if g < 1: A.let_go("R", g, lambda: A.hold("R", A.local(grip(an)), (.50, -.62, .10), (.25, -.90, -.35), curl=(56, 56, 24), thumb=(8, 34, 26, 30), tips=True))
+        A.done()
     lt = lamptrack(T, upd, D)
-    return dict(dur=D, segs=[(0, .8, 1), (.8, 1.8, 2), (1.8, 6.1, 8), (6.1, 10.7, 3)], mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.36, -3.30, 1.44), (.30, -2.92, 1.42), t, D), to=(.14, 0, 1.22), lens=27, dof=3.6, fstop=4.), spp=26, w=1280, fx=lambda t: dict(haze=((.012, .020, .040), 4.6, 9, .85), beam=[dict(P=lt(t)[0], A=lt(t)[1], inner=22, outer=58, k=.055*sm(6.2, 7.2, t), col=(1, .60, .26), far=22.)]))
+    return dict(dur=D, segs=[(0, .8, 1), (.8, 1.8, 2), (1.8, 6.1, 8), (6.1, 10.7, 3)], more=list(range(0, 40))+list(range(40, 68, 2)), mode="anim", step=3, upd=upd, cam=lambda t: dict(loc=PUSH((.36, -3.30, 1.44), (.30, -2.92, 1.42), t, D), to=(.14, 0, 1.22), lens=27, dof=3.6, fstop=4.), spp=26, w=1280, fx=lambda t: dict(haze=((.012, .020, .040), 4.6, 9, .85), beam=[dict(P=lt(t)[0], A=lt(t)[1], inner=22, outer=58, k=.055*sm(6.2, 7.2, t), col=(1, .60, .26), far=22.)]))
 def S33():
     """따뜻한 빛 속의 얼굴"""
     room(time_=(0, 3, 0), hang=.9, bolt=0., ang=94, lamp_on=0, stove_on=.7, chairpos=((1.70, -.62, FLOOR), -.25)); night(moon=.02, amb=1.8); A = Actor("sweater", None).exprs(mh.face(open_=.85, inner=.85, brow=.2, mouth=.11), mh.face(open_=.45, inner=1.0, mouth=.10, corner=.12), mh.face(open_=.12, inner=.95, mouth=.07, corner=.30)); D = 8.6; x, y = -.20, -1.30; A.place(x, y, FLOOR, 180).base().done(); e0 = A.world((A.B.at("eye.L")+A.B.at("eye.R"))/2); L = light("AREA", (0, 0, 2), 0, (1, .60, .26), .43, e0); L.data.shape = "DISK"; C_ = light("AREA", (1.0, .5, 2.1), 5.5, (.62, .80, 1.), .4, e0); light("AREA", (-1.7, -1.9, .7), 5, (1, .30, .07), .3, e0)

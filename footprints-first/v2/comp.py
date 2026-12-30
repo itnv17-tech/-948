@@ -150,6 +150,38 @@ def blizzard(im, D, cam, t, n=9000, wind=(3.2, -.6, -1.1), k=1., seed=0, lights=
     return im+lay
 def shake(im, t, amp=2.2, seed=0, rot=.0010, zoom=1.012, f=1.):
     s = lambda a, b: math.sin(t*a*f+seed*1.7+b); dx = amp*(s(2.1, 0)+.6*s(3.7, 1)+.3*s(7.9, 2)); dy = amp*(.8*s(1.7, 3)+.6*s(4.3, 4)+.35*s(8.7, 5)); M = cv2.getRotationMatrix2D((W/2, H/2), math.degrees(rot*(s(1.3, 6)+.5*s(2.9, 7))), zoom); M[0, 2] += dx; M[1, 2] += dy; return cv2.warpAffine(im, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+# ------------------------------------------------------------ 창유리
+GLASS = (1.10, 2.30, .92, 1.92, -.025)      # 유리의 자리: x 범위, z 범위, y
+@njit(parallel=True, fastmath=True, cache=True)
+def _borrow(c, z, bad, r):
+    """표시된 화소의 깊이를, 둘레에서 색이 가장 비슷한 성한 화소의 깊이로 바꿈 (깃대는 깃대끼리, 눈은 눈끼리)"""
+    h, w = z.shape; o = z.copy()
+    for j in prange(h):
+        for i in range(w):
+            if not bad[j, i]: continue
+            b = 1e9
+            for y in range(max(0, j-r), min(h, j+r+1)):
+                for x in range(max(0, i-r), min(w, i+r+1)):
+                    if bad[y, x]: continue
+                    q = .03*((y-j)**2+(x-i)**2)**.5
+                    for k in range(3): q += abs(math.log((c[j, i, k]+1e-4)/(c[y, x, k]+1e-4)))
+                    if q < b: b = q; o[j, i] = z[y, x]
+    return o
+def unglass(c, z, cam):
+    """창유리 너머의 깊이에는 유리에 비친 만큼 유리까지의 거리가 점점이 섞여 있음 (그대로 재투영하면 깃발 가장자리가 지글거림). 골라내서 메움"""
+    h, w = z.shape; l, R, f = cammat(cam, w, h); X = (np.arange(w)+.5-w/2)[None]/f; Y = -(np.arange(h)+.5-h/2)[:, None]/f; dy = R[1, 0]*X+R[1, 1]*Y-R[1, 2]
+    with np.errstate(divide="ignore", invalid="ignore"): g = (GLASS[4]-l[1])/dy
+    x = l[0]+g*(R[0, 0]*X+R[0, 1]*Y-R[0, 2]); y = l[2]+g*(R[2, 0]*X+R[2, 1]*Y-R[2, 2]); on = (g > .05) & (x > GLASS[0]) & (x < GLASS[1]) & (y > GLASS[2]) & (y < GLASS[3])
+    if on.sum() < 400: return z
+    box = lambda m: cv2.boxFilter(m.astype(np.float32), -1, (7, 7)); at = on & (np.abs(z-g) < .02*g+.012); bad = at & (box(at) < .62); front = on & (z < g*.93); bad |= front & (box(front) < .5)      # 유리의 점, 그리고 초점이 나간 앞 물체(머리)의 번진 점
+    return _borrow(c.astype(np.float32), z.astype(np.float32), bad, 5) if bad.sum() > 50 else z
+def grow(z, cam):
+    """초점이 나간 앞 물체(카메라 바로 앞의 머리)는 번진 테두리까지 그 물체로 침. 번진 한가운데서 앞뒤가 갈라지면 테두리가 계단지게 잘려 보임"""
+    s = cam.get("dof"); s = s if s is None or np.isscalar(s) else float(np.linalg.norm(np.array(s)-np.array(cam["loc"])))
+    if not s: return z
+    f = cam["lens"]/1000; r = f*f/(cam.get("fstop", 4.)*(s-f))/.036*z.shape[1]*np.abs(z-s)/np.maximum(z, .05)/2; front = (z < .6*s) & (r > 3.); solid = cv2.boxFilter(front.astype(np.float32), -1, (7, 7)) >= .5
+    if solid.mean() < 1e-3: return z
+    n = int(math.ceil(min(24, np.percentile(r[solid], 90))))+3; m = cv2.erode(np.where(solid, z, 1e9).astype(np.float32), cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2*n+1, 2*n+1))); return np.where((m < 1e8) & (z > m*1.1), m, z).astype(np.float32)
 # ------------------------------------------------------------ 샷 하나
 class Shot:
     def __init__(s, name): s.n = name; s.d = f"{RD}/{name}"; s.m = json.load(open(f"{s.d}/meta.json")); s.c = {}; s.a = {}; s.h = {}; s.N = s.m["frames"]
@@ -157,6 +189,7 @@ class Shot:
         if k not in s.c:
             if len(s.c) > 3: s.c.pop(next(iter(s.c)))
             s.c[k] = look.read(f"{s.d}/{k:04d}.exr", True) if s.m.get("z", True) else (look.read(f"{s.d}/{k:04d}.exr"), None)
+            if s.c[k][1] is not None: s.c[k] = (s.c[k][0], unglass(*s.c[k], s.cam(k)))
         return s.c[k]
     def cam(s, i): return s.m["cams"][min(i, len(s.m["cams"])-1)]
     def fx(s, i): F = s.m.get("fx") or [{}]; return F[min(i, len(F)-1)] or {}
@@ -171,7 +204,7 @@ class Shot:
         """키프레임의 색(안개 포함)과 깊이"""
         if k not in s.h:
             if len(s.h) > 2: s.h.pop(next(iter(s.h)))
-            c, z = s.img(k); s.h[k] = (haze(c, z, s.fx(k)), z)
+            c, z = s.img(k); s.h[k] = (haze(c, z, s.fx(k)), grow(z, s.cam(k)))
         return s.h[k]
     def frame(s, i):
         """i번째 24fps 프레임의 선형 그림 (효과 포함)"""
