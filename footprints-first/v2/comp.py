@@ -27,9 +27,9 @@ def _splat(z, fa, Ra, la, fb, Rb, lb, W, H):
             o[j, i] = m
     return o
 @njit(parallel=True, fastmath=True, cache=True)
-def _fetch(D, c, z, e, fa, Ra, la, fb, Rb, lb):
-    """목표 깊이 D로 역투영해 원본에서 색을 읽음. 가려졌으면 무게 0"""
-    H, W = D.shape; h, w = z.shape; s = w/W; o = np.zeros((H, W, 3), np.float32); wt = np.zeros((H, W), np.float32); M = Ra.T@Rb; t = Ra.T@(lb-la)
+def _fetch(D, c, z, e, cl, tl, fa, Ra, la, fb, Rb, lb):
+    """목표 깊이 D로 역투영해 원본에서 색을 읽음. 가려졌으면 무게 0. sn: 이 자리를 깨끗하게 본 원본이 있는가"""
+    H, W = D.shape; h, w = z.shape; s = w/W; o = np.zeros((H, W, 3), np.float32); wt = np.zeros((H, W), np.float32); sn = np.zeros((H, W), np.float32); M = Ra.T@Rb; t = Ra.T@(lb-la)
     for j in prange(H):
         for i in range(W):
             d = D[j, i]
@@ -38,7 +38,8 @@ def _fetch(D, c, z, e, fa, Ra, la, fb, Rb, lb):
             if qz < .01: continue
             u = (qx/qz*fa+W/2)*s-.5; v = (-qy/qz*fa+H/2)*s-.5
             out = u < -1 or v < -1 or u > w or v > h
-            u = min(max(u, 0.), w-1.001); v = min(max(v, 0.), h-1.001); x0 = int(u); y0 = int(v); a = u-x0; b = v-y0; zz = min(z[y0, x0], z[y0, x0+1], z[y0+1, x0], z[y0+1, x0+1]); zm = max(z[y0, x0], z[y0, x0+1], z[y0+1, x0], z[y0+1, x0+1]); g = 1. if (qz > zz*.985-.02 and qz < zm*1.015+.02) else .004
+            u = min(max(u, 0.), w-1.001); v = min(max(v, 0.), h-1.001); x0 = int(u); y0 = int(v); a = u-x0; b = v-y0; zz = min(z[y0, x0], z[y0, x0+1], z[y0+1, x0], z[y0+1, x0+1]); zm = max(z[y0, x0], z[y0, x0+1], z[y0+1, x0], z[y0+1, x0+1]); q = tl[y0, x0]; g = 1. if (qz > zz*.985-.02-q and qz < zm*1.015+.02+q) else .004
+            if qz < zm*1.015+.02+q and not out: sn[j, i] = min(cl[y0, x0], cl[y0, x0+1], cl[y0+1, x0], cl[y0+1, x0+1])
             g *= min(e[y0, x0], e[y0, x0+1], e[y0+1, x0], e[y0+1, x0+1])
             if out: g = 1e-5
             if 0 < x0 < w-2 and 0 < y0 < h-2 and g > .5:                 # 삼차 보간: 이동량에 따라 흐려졌다 선명해졌다 하지 않게
@@ -52,7 +53,7 @@ def _fetch(D, c, z, e, fa, Ra, la, fb, Rb, lb):
             else:
                 for k in range(3): o[j, i, k] = (c[y0, x0, k]*(1-a)+c[y0, x0+1, k]*a)*(1-b)+(c[y0+1, x0, k]*(1-a)+c[y0+1, x0+1, k]*a)*b
             wt[j, i] = g
-    return o, wt
+    return o, wt, sn
 K3 = np.ones((3, 3), np.uint8)
 def lim(y, x):
     """y를 원본 x의 3x3 이웃 최소~최대 안으로 제한"""
@@ -62,21 +63,35 @@ def lim(y, x):
 def edges(z):
     """앞 물체의 가장자리에 붙은 배경 픽셀은 색이 섞여 있으므로 무게를 낮춤"""
     m = cv2.erode(z, np.ones((5, 5), np.uint8)); return np.where(z > m*1.07+.02, .02, 1.).astype(np.float32)
+def clean(z):
+    """앞 물체의 색이 섞이지 않은 픽셀 = 1. 비스듬한 면(먼 눈밭)은 앞뒤로 똑같이 변하므로 가장자리로 치지 않음"""
+    k = np.ones((5, 5), np.uint8); d = 1/np.maximum(z, .01); return ((edges(z) > .5) | (cv2.dilate(d, k)-d < 3*(d-cv2.erode(d, k)))).astype(np.float32)
+def slope(z): return np.minimum(2*np.minimum(cv2.dilate(z, K3)-z, z-cv2.erode(z, K3)), .12*z).astype(np.float32)      # 비스듬한 면에서 허용할 깊이 오차
 _dn = {}
 def dense(c, z):
     """원본을 2배로 촘촘하게 해 두고 읽음: 이동량이 화소의 어디에 걸리든 선명도가 같음"""
     k = (id(c), id(z))
     if k not in _dn:
         while len(_dn) > 2: _dn.pop(next(iter(_dn)))
-        h, w = z.shape; n = (w*2, h*2); _dn[k] = (lim(cv2.resize(c, n, interpolation=cv2.INTER_LANCZOS4), c), cv2.resize(z, n, interpolation=cv2.INTER_NEAREST), cv2.resize(edges(z), n, interpolation=cv2.INTER_NEAREST), c, z)
-    return _dn[k][:3]
+        h, w = z.shape; n = (w*2, h*2); near2 = lambda x: cv2.resize(x, n, interpolation=cv2.INTER_NEAREST)
+        _dn[k] = (lim(cv2.resize(c, n, interpolation=cv2.INTER_LANCZOS4), c), near2(z), near2(np.where(clean(z) > .5, 1, .02).astype(np.float32)), near2(clean(z)), near2(slope(z)), c, z)
+    return _dn[k][:5]
+def heal(im, D, bad):
+    """두 키프레임 모두에서 앞 물체에 가려졌던 배경: 옆의 같은 거리 배경색으로 메움 (앞 물체의 잔상이 남지 않게). 덩어리만 다룸"""
+    b = cv2.morphologyEx(bad.astype(np.uint8), cv2.MORPH_OPEN, K3)
+    if not b.any(): return im
+    far = cv2.dilate(D, np.ones((25, 25), np.uint8)); bg = D > far*.6; bad = (cv2.dilate(b, np.ones((5, 5), np.uint8)) > 0) & bg; ok = (~bad & bg).astype(np.float32); w1 = cv2.GaussianBlur(ok, (0, 0), 6)
+    f1 = cv2.GaussianBlur(im*ok[..., None], (0, 0), 6)/np.maximum(w1, 1e-4)[..., None]; k = (cv2.GaussianBlur((bad & (w1 > .01)).astype(np.float32), (0, 0), .8)*bg)[..., None]; return im*(1-k)+f1*k
 def reproject(keys, cam):
     """keys: [(색, 깊이, 카메라, 무게)] -> 목표 카메라의 그림과 깊이"""
-    lb, Rb, fb = cammat(cam); acc = 0; ws = 1e-9; Ds = []
+    lb, Rb, fb = cammat(cam); acc = 0; ws = 1e-9; seen = 0; Ds = []
     for c, z, k, w in keys: la, Ra, fa = cammat(k); Ds.append(_splat(z, fa, Ra, la, fb, Rb, lb, W, H))
-    D = np.minimum.reduce(Ds); m = cv2.erode(D, np.ones((3, 3), np.uint8)); D = np.where(D > 1e8, m, D); D = np.where(D > 1e8, 1500., D).astype(np.float32)
-    for (c, z, k, w) in keys: la, Ra, fa = cammat(k); o, g = _fetch(D, *dense(c, z), fa, Ra, la, fb, Rb, lb); g = cv2.GaussianBlur(g, (0, 0), .8)*w+1e-7; acc = acc+o*g[..., None]; ws = ws+g
-    return acc/ws[..., None], D
+    D = np.minimum.reduce(Ds); m = cv2.erode(D, K3); D = np.where(D > 1e8, m, D); hole = D > 1e8            # 한 픽셀짜리 틈은 옆의 표면으로, 어느 쪽에서도 못 본 구멍은 둘레의 가장 먼 것(배경)의 깊이로
+    if hole.any(): f = cv2.dilate(np.where(hole, 0, D).astype(np.float32), np.ones((41, 41), np.uint8)); D = np.where(hole, np.where(f > 0, f, 1500.), D)
+    D = D.astype(np.float32)
+    for (c, z, k, w) in keys: la, Ra, fa = cammat(k); o, g, q = _fetch(D, *dense(c, z), fa, Ra, la, fb, Rb, lb); seen = np.maximum(seen, q); g = cv2.GaussianBlur(g, (0, 0), .8)*w+1e-7; acc = acc+o*g[..., None]; ws = ws+g
+    bad = hole | ((seen < .5) & (cv2.erode(clean(D), np.ones((7, 7), np.uint8)) > .5))      # 뒤쪽: 앞 물체의 색이 섞인 픽셀밖에 못 구했는데 지금은 앞 물체 옆이 아닌 곳
+    return heal((acc/ws[..., None]).astype(np.float32), D, bad), D
 def up(x): return lim(cv2.resize(x, (W, H), interpolation=cv2.INTER_CUBIC), x) if x.shape[:2] != (H, W) else x
 def sharp(x, k=.35, s=1.1): x = x.astype(np.float32); return lim(x+(x-cv2.GaussianBlur(x, (0, 0), s))*k, x)
 _dis = None

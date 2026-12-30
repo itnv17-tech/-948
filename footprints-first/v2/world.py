@@ -183,8 +183,8 @@ def cabin_out(ang=0., wd=None, ir=None, gl=None, snow=None, glow=None, bolt=0.):
     logs(wd, [(a+CX0, b+CX0, c, d) for a, b, c, d in hol]); box("inback", (.2, CY+.05, 1.2), (2.7, .03, 1.3), mat("dk", (.012, .009, .007), .9)); box("infl", (.2, CY/2, FLOOR-.06), (2.7, 1.9, .03), mat("dk2", (.03, .02, .014), .9)); box("incl", (.2, CY/2, CH), (2.7, 1.9, .02), mat("dk3", (.012, .009, .007), .9))
     bx = [(CX0-.4, .10, -.5), (DOOR[0]-.10, .10, -.5)], [(DOOR[1]+.10, .10, -.5), (CX1+.4, .10, -.5)]
     for k_, (a, b_) in enumerate(bx):                                              # 벽에 밀려 쌓인 눈
-        xs = np.linspace(a[0], b_[0], 80); t_ = np.linspace(0, 1, 14); X, T_ = np.meshgrid(xs, t_); hh = (.26+.10*fnoise(X, 0*X, .9, 21+k_, 2))*np.clip(np.minimum(X-a[0], b_[0]-X)/.35, 0, 1)**.6; Y = .06+T_*.85; Z = hh*(1-T_)**2.2+.02*fnoise(X, Y, 3., 22, 2)*(1-T_)-.015*T_; i = np.arange(80*14).reshape(14, 80); mesh("drift", np.stack([X, Y, Z], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4), snow, sub=1)
-    for x in (D0-.05, D1+.05): box("jamb", (x, .0, FLOOR+DH/2-.05), (.045, .065, DH/2+.03), wd)
+        xs = np.linspace(a[0], b_[0], 80); t_ = np.linspace(0, 1, 14); X, T_ = np.meshgrid(xs, t_); hh = (.26+.10*fnoise(X, 0*X, .9, 21+k_, 2)); ed = np.minimum(X-a[0], b_[0]-X); e_ = np.clip(ed/.62, 0, 1); e_ = e_*e_*(3-2*e_); Y = .06+T_*.95; Z = hh*e_*(1-T_)**2.0+.02*fnoise(X, Y, 3., 22, 2)*(1-T_)*e_-.05*T_**3-.07*np.clip(1-ed/.30, 0, 1)**2; i = np.arange(80*14).reshape(14, 80); mesh("drift", np.stack([X, Y, Z], -1).reshape(-1, 3), np.stack([i[:-1, :-1], i[:-1, 1:], i[1:, 1:], i[1:, :-1]], -1).reshape(-1, 4), snow, sub=1)
+    for x in (D0-.05, D1+.05): box("jamb", (x, .0, FLOOR+DH/2-.16), (.045, .065, DH/2+.14), wd)
     box("lint", (0, .0, DH+.03), (.56, .07, .05), wd); box("thr", (0, .015, FLOOR-.12), (.50, .075, .12), wd); door(ang, wd, ir, bolt); window(wd, gl)
     pit = 1.15; mid = (CY)/2; ov = .62; X0, X1 = CX0-.45, CX1+.45                     # 용마루가 X축: 앞뒤로 내려오는 지붕
     for s_ in (1, -1):
