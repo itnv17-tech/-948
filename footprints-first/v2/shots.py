@@ -5,6 +5,12 @@ import importlib, look
 ALL = {}
 for m in ("shots1", "shots2", "shots3", "shots4"):
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), m+".py")): M = importlib.import_module(m); ALL.update({k: v for k, v in vars(M).items() if k[0] == "S" and k[1:3].isdigit()})
+R_ = lambda a, b: list(range(a, b))
+MORE = {"S18": R_(45, 48)+R_(55, 60)+R_(186, 188)+R_(204, 209)+R_(264, 269)+R_(300, 302)+R_(318, 320), "S29": R_(13, 34)+R_(39, 40)+R_(43, 44)+R_(53, 56)+R_(65, 114)+R_(127, 150)+R_(153, 154)+R_(159, 160)+R_(167, 214), "S31": R_(11, 22), "S34": R_(17, 18)+R_(23, 26)+R_(29, 32)+R_(35, 36)+R_(47, 48)+R_(61, 64)+R_(73, 78)+R_(81, 82)+R_(85, 102)+R_(117, 120)+R_(129, 134)+R_(139, 140)+R_(143, 148)+R_(153, 156)+R_(161, 164)+R_(169, 170)+R_(175, 176)+R_(187, 192)}      # 손이나 빛이 빨리 지나가 중간 프레임을 지어낼 수 없는 구간: 모두 직접 그림
+def more_(f, k):
+    def g(*a): q = f(*a); q["more"] = list(q.get("more", []))+k; return q
+    return g
+ALL.update({n: more_(ALL[n], k) for n, k in MORE.items() if n in ALL})
 def setcam(c): camera(c["loc"], c["to"], lens=c["lens"], roll=c.get("roll", 0), dof=c.get("dof"), fstop=c.get("fstop", 2.8))
 def js(x):
     if isinstance(x, dict): return {k: js(v) for k, v in x.items()}

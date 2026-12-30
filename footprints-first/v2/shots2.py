@@ -66,7 +66,7 @@ def S13b():
     def upd(t):
         q = np.clip((t-.45)/2.1, 0, 1)*7; i = min(6, int(q)); e = lerp(K[i], K[i+1], sm(.1, .9, q-i)); on = .45 < t < 2.55; u = lerp(u0, u1, e); lift = .010*sm(2.6, 3.0, t)+(.0025*math.sin(math.pi*(q-i)/.16) if on and q-i < .16 else 0); th.default_value = u+.004 if t > .45 else 0.
         px, py = u*.205, ((v0+v1)/2-.5)*.285+.0036*math.sin(q*9.5)*on; a = .03; tip = V(1.62+px*math.cos(a)-py*math.sin(a), -.55+px*math.sin(a)+py*math.cos(a), z+.0205+lift); A.desk(head=(0, 30, 0), spine=20, reach=False); A.reach("L", A.local(V(1.41, -.66, z+.040)), (1, .8, -.7), mh.rot((0, 0, 1), -34)@mh.rot((0, 1, 0), 62)); d = yawm(180)@A.pen("R", A.local(tip), ext=.034); A.done(); g.location = tip; g.rotation_quaternion = Vector(d).to_track_quat("Z", "Y")
-    return dict(dur=D, mode="anim", step=2, upd=upd, cam=lambda t: dict(loc=PUSH((1.60, -.665, z+.335), (1.605, -.650, z+.315), t, D), to=(1.690, -.492, z), lens=48, dof=(1.68, -.47, z+.02), fstop=2.8), spp=32, w=1440)
+    return dict(dur=D, mode="anim", step=2, more=list(range(9, 75)), upd=upd, cam=lambda t: dict(loc=PUSH((1.60, -.665, z+.335), (1.605, -.650, z+.315), t, D), to=(1.690, -.492, z), lens=48, dof=(1.68, -.47, z+.02), fstop=2.8), spp=32, w=1440)
 def write_page(a, b, rows):
     """오른쪽 면: 글씨가 써지는 만큼만 드러남. 반환: 드러난 폭(0~1) 소켓"""
     m = pic("wr", TX+a+".png", .85, .12); n = N(m); p = n.n.get("Principled BSDF"); uv = n.uv(); x = n("ShaderNodeSeparateXYZ", {0: uv}).outputs; v = n("ShaderNodeValue").outputs[0]; k = n.math("MULTIPLY", n.math("LESS_THAN", x[0], v), n.math("MULTIPLY", n.math("GREATER_THAN", x[1], rows[0]), n.math("LESS_THAN", x[1], rows[1]))); n.set(p, "Base Color", n.mix(k, n.img(TX+a+".png", uv).outputs[0], n.img(TX+b+".png", uv).outputs[0]))

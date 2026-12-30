@@ -96,12 +96,35 @@ def reproject(keys, cam):
     return heal((acc/ws[..., None]).astype(np.float32), D, bad, seen > .5), D
 def up(x): return lim(cv2.resize(x, (W, H), interpolation=cv2.INTER_CUBIC), x) if x.shape[:2] != (H, W) else x
 def sharp(x, k=.35, s=1.1): x = x.astype(np.float32); return lim(x+(x-cv2.GaussianBlur(x, (0, 0), s))*k, x)
-_dis = None
-def flowmix(a, b, t, ea=1.):
-    """두 렌더 사이를 광류로 잇기 (12 -> 24fps)"""
+_dis = None; _fl = {}
+def rigid(z, ca, cb, h, w):
+    """멈춰 있는 물체가 카메라 이동만으로 화면에서 움직이는 양 (h x w 화소 단위). z: ca에서 본 깊이"""
+    la, Ra, f = cammat(ca, w, h); lb, Rb, fb = cammat(cb, w, h); z = cv2.resize(z, (w, h), interpolation=cv2.INTER_NEAREST); z = np.clip(z, .05, 2000.).astype(np.float32); y, x = np.mgrid[0:h, 0:w].astype(np.float32); X = (x+.5-w/2)/f*z; Y = -(y+.5-h/2)/f*z; M = (Rb.T@Ra).astype(np.float32); t = (Rb.T@(la-lb)).astype(np.float32); q = [M[i, 0]*X+M[i, 1]*Y-M[i, 2]*z+t[i] for i in range(3)]; d = np.maximum(-q[2], .02); return np.stack([q[0]/d*fb+w/2-x-.5, -q[1]/d*fb+h/2-y-.5], -1).astype(np.float32)
+def flowmix(a, b, t, ea=1., za=None, zb=None, ca=None, cb=None):
+    """두 렌더 사이를 잇기 (12 -> 24fps). 움직임 후보 넷(광류를 앞으로 잰 것, 거꾸로 잰 것, 카메라만 움직였을 때의 이동 둘) 가운데 두 그림의 색이 실제로 맞는 것을 화소마다 골라 씀.
+    광류 하나만 믿으면 빛이 지나가는 곳이나 어두운 곳에서 엉뚱한 조각을 끌어와 한 프레임씩 튀어나옴"""
     global _dis
     if _dis is None: _dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
-    g = lambda x: (np.clip(look.tone(x*ea).mean(2), 0, 1)**.45*255).astype(np.uint8); sc = .5; A = cv2.resize(g(a), None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA); B = cv2.resize(g(b), None, fx=sc, fy=sc, interpolation=cv2.INTER_AREA); f = cv2.resize(_dis.calc(A, B, None), (a.shape[1], a.shape[0]))/sc; f2 = cv2.resize(_dis.calc(B, A, None), (a.shape[1], a.shape[0]))/sc; y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]].astype(np.float32); wa = cv2.remap(a, x-f[..., 0]*t, y-f[..., 1]*t, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); wb = cv2.remap(b, x-f2[..., 0]*(1-t), y-f2[..., 1]*(1-t), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); return sharp(np.maximum(wa*(1-t)+wb*t, 0), .17, 1.1)
+    h, w = a.shape[0]//2, a.shape[1]//2; k = (id(a), id(b))
+    if k not in _fl:
+        _fl.clear(); g = lambda x: np.clip(look.tone(x*ea), 0, 1).astype(np.float32)**.45; ta, tb = [cv2.resize(g(x), (w, h), interpolation=cv2.INTER_AREA) for x in (a, b)]; A, B = [(x.mean(2)*255).astype(np.uint8) for x in (ta, tb)]; rg = za is not None and ca is not None
+        near = lambda z: cv2.resize(z, (w, h), interpolation=cv2.INTER_NEAREST).astype(np.float32); zr = np.zeros((h, w, 2), np.float32); _fl[k] = (a, b, ta, tb, _dis.calc(A, B, None), _dis.calc(B, A, None), rigid(za, ca, cb, h, w) if rg else zr, rigid(zb, cb, ca, h, w) if rg else zr, near(za) if rg else None, near(zb) if rg else None)
+    _, _, ta, tb, f, f2, r, r2, da, db = _fl[k]; y, x = np.mgrid[0:h, 0:w].astype(np.float32); rm = lambda im, v, s: cv2.remap(im, x+v[..., 0]*s, y+v[..., 1]*s, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+    def at(v, s):
+        u = v
+        for _ in range(3): u = rm(v, u, -s)                                             # 시각 t에 이 자리에 와 있는 화소의 움직임
+        return u
+    V = [at(f, t), -at(f2, 1-t), at(r, t), -at(r2, 1-t)]; E = []; S_ = []
+    for v in V:
+        d = np.abs(rm(ta, v, -t)-rm(tb, v, 1-t)).mean(2); E.append(cv2.boxFilter(d, -1, (7, 7)))
+        if da is not None: p, q = [cv2.remap(z_, x+v[..., 0]*s, y+v[..., 1]*s, cv2.INTER_NEAREST, borderMode=cv2.BORDER_REPLICATE) for z_, s in ((da, -t), (db, 1-t))]; S_.append(np.where(p > q*1.12+.03, 1., np.where(q > p*1.12+.03, -1., 0.)).astype(np.float32))       # +1: a쪽이 더 멀리 있음 (b에서는 앞 물체가 가림)
+    E = np.stack(E); m = E.min(0); Wt = np.exp(-(E-m)/.010); Wt /= Wt.sum(0); W2, H2 = a.shape[1], a.shape[0]; Y, X = np.mgrid[0:H2, 0:W2].astype(np.float32); up2 = lambda q: cv2.resize(q, (W2, H2), interpolation=cv2.INTER_LINEAR); o = 0
+    for i, v in enumerate(V):
+        wi = cv2.GaussianBlur(Wt[i], (0, 0), 1.); wa = np.full((h, w), 1-t, np.float32)
+        if wi.max() < .02: continue
+        if S_: n = np.clip((E[i]-.035)/.06, 0, 1); wa = wa*(1-n*np.abs(S_[i]))+n*(S_[i] > 0); wa = cv2.GaussianBlur(wa.astype(np.float32), (0, 0), 1.2)      # 어느 쪽으로도 색이 안 맞으면 한쪽에서만 보이는 배경: 멀리 있는 쪽의 색만 씀
+        v = up2(v)*2; pa = cv2.remap(a, X-v[..., 0]*t, Y-v[..., 1]*t, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); pb = cv2.remap(b, X+v[..., 0]*(1-t), Y+v[..., 1]*(1-t), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE); wa = up2(wa)[..., None]; o = o+(pa*wa+pb*(1-wa))*up2(wi)[..., None]
+    return sharp(np.maximum(o, 0), .17, 1.1)
 # ------------------------------------------------------------ 공기 중의 빛
 @njit(parallel=True, fastmath=True, cache=True)
 def _beam(D, f, R, l, P, A, cos0, cos1, g, n, far):
@@ -124,14 +147,14 @@ def noise2(seed, s, h=512, w=512):
     if (seed, s) not in _nz: x = np.random.default_rng(seed).standard_normal((h, w)).astype(np.float32); x = cv2.GaussianBlur(np.tile(x, (3, 3)), (0, 0), s)[h:2*h, w:2*w]; _nz[(seed, s)] = x/x.std()
     return _nz[(seed, s)]
 def tex(seed, s, X, Y): n = noise2(seed, s); return cv2.remap(n, (X % 512).astype(np.float32), (Y % 512).astype(np.float32), cv2.INTER_LINEAR, borderMode=cv2.BORDER_WRAP)
-def breath(im, t, puffs, x, y, scale, dr=(.5, -.35), col=(.5, .55, .62), k=.35, D=None, d=0.):
+def breath(im, t, puffs, x, y, scale, dr=(.5, -.35), col=(.5, .55, .62), k=.35, D=None, d=0., nz=.34):
     """입김. puffs: 내쉬는 시각들, (x, y) 화면 좌표(0~1), scale: 폭(px), d: 입까지의 거리 (그보다 앞에 있는 것에는 가려짐)"""
     for i, p in enumerate(puffs):
         a = (t-p)/2.2
         if not 0 < a < 1: continue
         cx = x*W+dr[0]*scale*(1.6*a**.6); cy = y*H+dr[1]*scale*(1.5*a**.8); r = scale*(.10+.75*a**.65); x0, x1, y0, y1 = [int(q) for q in (max(0, cx-2.4*r), min(W, cx+2.4*r), max(0, cy-2*r), min(H, cy+2*r))]
         if x1-x0 < 4 or y1-y0 < 4: continue
-        Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32); u = (X-cx)/r; v = (Y-cy)/r*1.35; n = tex(20+i, 14, u*70+i*99-a*40, v*70+a*70)+.6*tex(30+i, 5, u*70-a*60, v*70+a*90); m = np.clip(1-(u*u+v*v)*.42+n*.34*(.4+a), 0, 1)**1.8*min(1, a/.10)*(1-a)**1.4*k; m = m if D is None else m*cv2.GaussianBlur(np.clip((D[y0:y1, x0:x1]-d+.16)/.05, 0, 1).astype(np.float32), (0, 0), 1.); im[y0:y1, x0:x1] = im[y0:y1, x0:x1]*(1-m[..., None]*.35)+m[..., None]*np.array(col, np.float32)
+        Y, X = np.mgrid[y0:y1, x0:x1].astype(np.float32); u = (X-cx)/r; v = (Y-cy)/r*1.35; n = tex(20+i, 14, u*70+i*99-a*40, v*70+a*70)+.6*tex(30+i, 5, u*70-a*60, v*70+a*90); m = np.clip(1-(u*u+v*v)*.42+n*nz*(.4+a), 0, 1)**1.8*min(1, a/.10)*(1-a)**1.4*k; m = m if D is None else m*cv2.GaussianBlur(np.clip((D[y0:y1, x0:x1]-d+.16)/.05, 0, 1).astype(np.float32), (0, 0), 1.); im[y0:y1, x0:x1] = im[y0:y1, x0:x1]*(1-m[..., None]*.35)+m[..., None]*np.array(col, np.float32)
     return im
 def blizzard(im, D, cam, t, n=9000, wind=(3.2, -.6, -1.1), k=1., seed=0, lights=(), box=14., amb=(.05, .06, .08), size=.010, dt=.021):
     """3차원 눈송이: 바람에 날리며 카메라 주변을 채움. 등불 가까이에서 밝아짐"""
@@ -219,7 +242,7 @@ class Shot:
         if any(f0 <= a and b <= f1+1 for f0, f1 in s.m.get("rep", [])):          # 물체가 멈춘 구간: 카메라만 움직이므로 깊이 재투영
             A = s.hazed(a); B = s.hazed(b); im, D = reproject([(A[0], A[1], s.cam(a), 1-t+1e-3), (B[0], B[1], s.cam(b), t+1e-3)], s.cam(i)); im = sharp(im, .25, 1.1); return fly(beams(im, D, s.cam(i), s.fx(i)), D, s.cam(i), s.fx(i), i/FPS)
         im = s.lit(a); D = s.img(a)[1]
-        if t > 0 and not cut: im = flowmix(im, s.lit(b), t, s.m.get("ea", 1.)) if s.m.get("flow", True) else im*(1-t)+s.lit(b)*t
+        if t > 0 and not cut: im = flowmix(im, s.lit(b), t, s.m.get("ea", 1.), D, s.img(b)[1], s.cam(a), s.cam(b)) if s.m.get("flow", True) else im*(1-t)+s.lit(b)*t
         return fly(im.copy(), D, s.cam(i), s.fx(i), i/FPS)
 def proj(cam, p):
     """세계 좌표 -> 화면 (0~1, 0~1, 거리)"""
@@ -249,7 +272,7 @@ def fly(im, D, cam, fx, t):
     if fx.get("breath") and D.shape != (H, W): D = cv2.resize(D, (W, H), interpolation=cv2.INTER_NEAREST)
     for b in fx.get("breath", []):
         x, y, d = proj(cam, b["p"])
-        if d > .05: im = breath(im, t, b["puffs"], x, y, b.get("size", .30)/d*cam["lens"]/36*W, tuple(b.get("dr", (.5, -.35))), tuple(b.get("col", (.05, .055, .062))), b.get("k", .35), D, d)
+        if d > .05: im = breath(im, t, b["puffs"], x, y, b.get("size", .30)/d*cam["lens"]/36*W, tuple(b.get("dr", (.5, -.35))), tuple(b.get("col", (.05, .055, .062))), b.get("k", .35), D, d, b.get("nz", .34))
     if "snow" in fx: im = blizzard(im, D if D.shape == (H, W) else cv2.resize(D, (W, H), interpolation=cv2.INTER_NEAREST), cam, t, **{k: (tuple(v) if isinstance(v, list) and k != "lights" else v) for k, v in fx["snow"].items()})
     return im
 def effects(im, D, cam, fx, t): return fly(air(im, D, cam, fx), D, cam, fx, t)

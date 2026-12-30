@@ -156,16 +156,16 @@ class Person:
         s.rigid["fur"] = ("head", strands("fur", P, .00011*np.linspace(1, .3, K)[None], hair_mat("furm", (.16, .12, .085), .4, .5), s.root))
     def scarf(s, col=(.42, .018, .014), turns=1, r=.036):
         """목에 두른 목도리: 타원 단면 띠가 목을 감고 한쪽 끝이 가슴으로 늘어짐"""
-        B = s.B; c = B.at("neck01")*.55+B.at("neck03")*.45; rng = np.random.default_rng(4); T = np.linspace(0, 1, 90); a = T*2*np.pi*2.05-.6; rad = .078+.012*np.sin(a*1.3+1)+.008*np.sin(a*3.1); P = np.stack([c[0]+np.sin(a)*rad*1.06, c[1]+.004-np.cos(a)*rad*1.05-.012, c[2]-.028+.030*T+.012*np.sin(a*.97+.5)-.02*np.cos(a)], 1)
+        B = s.B; c = B.at("neck01")*.55+B.at("neck03")*.45; rng = np.random.default_rng(4); T = np.linspace(0, 1, 90); a = T*2*np.pi*2.05-.6; rad = .078+.012*np.sin(a*1.3+1)+.008*np.sin(a*3.1); P = np.stack([c[0]+np.sin(a)*rad*1.06, c[1]+.004-np.cos(a)*rad*1.05-.012, c[2]-.028+.030*T+.012*np.sin(a*.97+.5)-.02*np.cos(a)], 1); E_ = P[-1].copy(); e = np.linspace(0, 1, 15)[1:]; ea = a[-1]+e*1.05; er = rad[-1]*(1-.30*e**.8); P = np.concatenate([P, np.stack([c[0]+np.sin(ea)*er*1.06, c[1]+.004-np.cos(ea)*er*1.05-.012*(1-e*.6), E_[2]-.052*e**1.25], 1)]); th = np.r_[np.ones(len(T)), 1-.45*np.minimum(1, e*1.6)]       # 끝자락은 앞쪽 띠 안으로 말아 넣음 (잘린 단면이 턱 밑에 보이지 않게)
         n = 28; u = np.linspace(0, 2*np.pi, n, endpoint=False); Vv = []
         for i, p in enumerate(P):
-            out = p-c; out[2] = 0; out /= np.linalg.norm(out); w = r*(1+.12*np.sin(i*.35)); t = .017*(1+.1*np.sin(i*.5+1)); fold = .0045*np.sin(u*3+i*.11)+.003*np.sin(u*5-i*.17); Vv.append(p+out[None]*((t+fold)*np.cos(u))[:, None]+np.array([0, 0, 1.])[None]*((w+fold)*np.sin(u))[:, None])
-        v = np.concatenate(Vv); i = np.arange(len(P)*n).reshape(-1, n); j = np.roll(i, -1, 1); f = np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4); uv = np.stack([np.repeat(np.linspace(0, 1, len(P)), n)*.35, np.tile(np.linspace(0, .1, n), len(P))], 1)
+            out = p-c; out[2] = 0; out /= np.linalg.norm(out); w = r*(1+.12*np.sin(i*.35))*(.55+.45*th[i]); t = .017*(1+.1*np.sin(i*.5+1))*th[i]; fold = .0045*np.sin(u*3+i*.11)+.003*np.sin(u*5-i*.17); Vv.append(p+out[None]*((t+fold)*np.cos(u))[:, None]+np.array([0, 0, 1.])[None]*((w+fold)*np.sin(u))[:, None])
+        v = np.concatenate(Vv); i = np.arange(len(P)*n).reshape(-1, n); j = np.roll(i, -1, 1); f = np.stack([i[:-1], j[:-1], j[1:], i[1:]], -1).reshape(-1, 4); uv = np.stack([np.repeat(np.arange(len(P))/(len(T)-1), n)*.35, np.tile(np.linspace(0, .1, n), len(P))], 1)
         W = np.zeros((len(v), len(B.names)), np.float32); W[:, B.ix["neck01"]] = .5; W[:, B.ix["spine01"]] = .5; m = knit("scarf"+str(col[0]), col, 420); s.add("scarf", v, f, uv, f, W, m, 1)
         # 늘어진 끝
-        k = 40; q = np.linspace(0, 1, k); m2 = 15; x = np.linspace(-1, 1, m2); st = P[-1]; ex = np.array([.055, -.03, -.02]); Vv = []
+        k = 40; q = np.linspace(0, 1, k); m2 = 15; x = np.linspace(-1, 1, m2); st = E_; ex = np.array([.055, -.03, -.02]); Vv = []
         ch = B.at("spine01"); fr = ch[1]-.135
-        for i, a_ in enumerate(q): cc = np.array([.052+.012*np.sin(a_*4), lerp(P[-1][1]-.03, fr-.012-.02*np.sin(a_*3), min(1, a_*4)), c[2]-.03-a_*.36]); wd = .046+.006*np.sin(a_*7); Vv.append(np.stack([cc[0]+x*wd, cc[1]-.007*np.cos(x*6+a_*5)-.006*np.sin(x*2.5+a_*9), np.full(m2, cc[2])+.004*np.sin(x*3)], 1))
+        for i, a_ in enumerate(q): cc = np.array([.052+.012*np.sin(a_*4), lerp(E_[1]-.03, fr-.012-.02*np.sin(a_*3), min(1, a_*4)), c[2]-.03-a_*.36]); wd = .046+.006*np.sin(a_*7); Vv.append(np.stack([cc[0]+x*wd, cc[1]-.007*np.cos(x*6+a_*5)-.006*np.sin(x*2.5+a_*9), np.full(m2, cc[2])+.004*np.sin(x*3)], 1))
         v = np.concatenate(Vv); i = np.arange(k*m2).reshape(k, m2); f = np.stack([i[:-1, :-1], i[1:, :-1], i[1:, 1:], i[:-1, 1:]], -1).reshape(-1, 4); uv = np.stack([np.repeat(q, m2)*.2, np.tile(np.linspace(0, .12, m2), k)], 1); W = np.zeros((len(v), len(B.names)), np.float32); W[:, B.ix["spine01"]] = 1; o = s.add("scarfend", v, f, uv, f, W, knit("scarfE"+str(col[0]), col, 420, bands=[(q_*.2, (q_+.062)*.2) for q_ in (.74, .87)]), 1); so = o.modifiers.new("t", "SOLIDIFY"); so.thickness = .009
     def backtail(s, col=(.42, .018, .014), L=.46):
         """목도리 한쪽 끝을 왼 어깨 너머 등 뒤로 넘김 (외투 표면을 따라감)"""
