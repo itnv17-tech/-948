@@ -13,7 +13,7 @@ DAYHZ = ((.115, .138, .172), 26, 110, .62)
 PUSH = lambda a, b, t, d: tuple(np.asarray(a, float)+(np.asarray(b, float)-np.asarray(a, float))*(lambda x: x+.0*x)(t/d))
 def S01():
     """문이 열리면, 발자국 한 쌍이 이쪽을 보고 서 있다"""
-    sn = snow_mat(True); Field(range(1, 41)).build(sn, fine=[(-1.1, 1.1, .20, 3.2, .0065)]); surround(700, hi=True); day(1.25, 13, -34); dr = room(props=False, hang=0, ang=0, bolt=1., time_=(14, 6, 0), dirt=.4)
+    sn = snow_mat(True); Field(range(1, 41)).build(sn, fine=[(-1.1, 1.1, .20, 3.2, .0065)]); surround(700, hi=True); day(1.25, 13, -34); dr = room(props=False, hang=0, ang=0, bolt=1., time_=(14, 6, 0), dirt=.4); light("AREA", (-1.25, -2.0, .75), 6.5, (1, .46, .20), .5, (.10, -.05, 1.05)); light("AREA", (1.1, -2.6, 1.9), 4.2, (.62, .76, 1.), 1.0, (.05, -.05, 1.2))       # 난로와 창에서 번진 빛: 문과 빗장이 어렴풋이 보임
     def upd(t): set_door(dr, 100*sm(3.3, 4.75, t)-3*sm(4.75, 5.4, t), 1-sm(2.05, 2.4, t))
     D = 10.4; return dict(dur=D, mode="mix", upd=upd, anim=[(48, 60), (78, 132)], hold=[(0, 48), (60, 78)], cam=lambda t: dict(loc=PUSH((.02, -1.62, 1.46), (.01, -1.50, 1.44), max(0, t-5.5), D-5.5), to=(0, .40, .86), lens=21.5, dof=2.9, fstop=5.6), spp=56, w=1600, fx=lambda t: dict(haze=DAYHZ))
 def S02():

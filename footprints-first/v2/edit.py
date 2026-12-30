@@ -6,15 +6,44 @@ from cut import *; from script import LINES
 SP = os.environ.get("SP", "/tmp/claude-0/s/714883498024/scratchpad"); SEG = f"{SP}/r/seg"; W, H = 1920, 804
 sm = lambda a, b, t: (lambda x: x*x*(3-2*x))(min(1., max(0., (t-a)/(b-a))))
 def torch(s, t):
-    """손전등이 나가고 켜지는 순간 (S19 끝, S20 처음)"""
+    """장면 안에서 바뀌는 밝기: 문이 열릴 때의 눈부심(S01), 손전등이 나가고 켜지는 순간(S19 끝, S20 처음)"""
+    if s == "S01": return 1.8-.8*sm(4.15, 5.35, t)                       # 어둠에 익은 눈: 문이 열리면 하얗게 부셨다가, 적응하면서 발자국이 드러남
     if s == "S19": return .055 if t >= 8.02 else .10 if 7.35 <= t < 7.44 or 7.62 <= t < 7.70 or 7.78 <= t < 7.90 else 1.
     if s == "S20": return 0. if t < .94 else 1.25 if t < 1.02 else .55 if t < 1.07 else 1.
     return 1.
+def trim(s, im):
+    """가장자리에 걸친 것 잘라내기 (S12: 아래 끝에 걸린 라디오 윗변)"""
+    k = {"S12": 14}.get(s, 0)
+    return cv2.resize(im[:H-k, int(k*W/H/2):W-int(k*W/H/2)], (W, H), interpolation=cv2.INTER_CUBIC) if k else im
+def shade(s, t, im):
+    """S01: 난롯불은 문 왼쪽까지만 닿음. 빗장을 푸는 손은 보이지 않고 소리로만 들림. 문이 열리면 바깥빛이 그늘을 걷어 냄"""
+    if s != "S01" or t > 4.3: return im
+    x = np.linspace(0, 1920, W, dtype=np.float32); S = lambda a, b, v: (lambda q: q*q*(3-2*q))(np.clip((v-a)/(b-a), 0, 1)); m = .95*S(560, 1010, x)*(1-S(1600, 1800, x))*(1-sm(3.45, 4.2, t)); y = im.max(2, keepdims=True)
+    return im*(1-m[None, :, None]*(1-S(.06, .20, y))).astype(im.dtype)
+CALM = {"S34": ((890, -40, 1120, 122), 26, 4)}                                # 화면 상자, 가장자리 번짐, 앞뒤 프레임 수
+def frames(s, S, N):
+    """합성된 프레임을 차례로 내줌. CALM에 적힌 곳(멈춰 있는 금속의 번쩍이는 반사)은 노이즈 제거가 프레임마다 달라 지글거리므로, 카메라 이동만큼 맞춘 앞뒤 프레임의 중앙값으로 바꿈"""
+    import comp; C = CALM.get(s); r = C[2] if C else 0; buf = {}; zc = None
+    for i in range(N):
+        for j in range(max(0, i-r), min(N, i+r+1)):
+            if j not in buf: comp.HEAL[0] = 0; buf[j] = (S.frame(j), comp.HEAL[0])
+        im, h = buf[i]
+        if C:
+            (x0, y0, x1, y1), e, _ = C; Y0 = max(0, y0); im = im.copy(); la, Ra, f = comp.cammat(S.cam(i), W, H)
+            if zc is None: z = S.img(S.m["keys"][0])[1]; q = z.shape[0]/H; zc = float(np.median(z[int(Y0*q):int(y1*q), int(x0*q):int(x1*q)]))
+            P = np.float32([(x0, Y0), (x1, Y0), (x1, y1), (x0, y1)]); O = np.float32([x0, Y0]); T = []
+            for j in buf:
+                lb, Rb, fb = comp.cammat(S.cam(j), W, H); Q = []
+                for x, y in P: w = Ra@np.array([(x+.5-W/2)/f*zc, -(y+.5-H/2)/f*zc, -zc])+la; c = Rb.T@(w-lb); Q.append((c[0]/-c[2]*fb+W/2-.5, -c[1]/-c[2]*fb+H/2-.5))
+                T.append(cv2.warpPerspective(buf[j][0], cv2.getPerspectiveTransform(P-O, np.float32(Q)), (x1-x0, y1-Y0), flags=cv2.INTER_CUBIC | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE))
+            y, x = np.mgrid[Y0:y1, x0:x1].astype(np.float32); d = np.minimum(np.minimum(x-x0, x1-1-x), np.minimum(y-y0, y1-1-y)); k = np.clip(d/e, 0, 1)[..., None]; k = k*k*(3-2*k); im[Y0:y1, x0:x1] = im[Y0:y1, x0:x1]*(1-k)+np.median(T, 0)*k
+        yield im, h
+        buf.pop(i-r, None)
 def seg(s):
     import comp, look, post; S = comp.Shot(s); N = FR[s]; assert S.N == N, (s, S.N, N); os.makedirs(SEG, exist_ok=True); f0 = int(round(T0[s]*FPS)); L = post.LOOK.get(s, post.LOOK["*"]); p = f"{SEG}/{s}"
     w = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-threads", "1", "-crf", "9", "-pix_fmt", "yuv444p", p+"_.mkv"], stdin=subprocess.PIPE); q = None; D = []; hl = []
-    for i in range(N):
-        comp.HEAL[0] = 0; im = S.frame(i); hl.append((comp.HEAL[0], i)); k = torch(s, i/FPS); im = im*k if k != 1 else im; g = look.grade(im, seed=f0+i, **L); w.stdin.write(g.tobytes()); a = cv2.GaussianBlur(cv2.resize(g, (240, 100), interpolation=cv2.INTER_AREA).astype(np.float32).mean(2), (0, 0), 2.); d = None if q is None else np.abs(a-q); D.append((0, 0) if d is None else (d.mean(), d.max())); q = a
+    for i, (im, h) in enumerate(frames(s, S, N)):
+        hl.append((h, i)); im = shade(s, i/FPS, trim(s, im)); k = torch(s, i/FPS); im = im*k if k != 1 else im; g = look.grade(im, seed=f0+i, **L); w.stdin.write(g.tobytes()); a = cv2.GaussianBlur(cv2.resize(g, (240, 100), interpolation=cv2.INTER_AREA).astype(np.float32).mean(2), (0, 0), 2.); d = None if q is None else np.abs(a-q); D.append((0, 0) if d is None else (d.mean(), d.max())); q = a
         if i == 0: cv2.imwrite(p+"_first.png", g[..., ::-1])
     w.stdin.close(); assert w.wait() == 0; os.replace(p+"_.mkv", p+".mkv"); D = np.array(D); np.save(p+".npy", D); pop(s, D); print("   healed px, frame:", sorted(hl)[::-1][:4], flush=True)      # 어느 키프레임에서도 못 본 배경을 메운 화소 수 (많으면 키프레임을 더 넣을 것)
 def pop(s, D):
