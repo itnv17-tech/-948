@@ -12,11 +12,11 @@ def torch(s, t):
     return 1.
 def seg(s):
     import comp, look, post; S = comp.Shot(s); N = FR[s]; assert S.N == N, (s, S.N, N); os.makedirs(SEG, exist_ok=True); f0 = int(round(T0[s]*FPS)); L = post.LOOK.get(s, post.LOOK["*"]); p = f"{SEG}/{s}"
-    w = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-threads", "1", "-crf", "9", "-pix_fmt", "yuv444p", p+"_.mkv"], stdin=subprocess.PIPE); q = None; D = []
+    w = subprocess.Popen(["ffmpeg", "-y", "-v", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-threads", "1", "-crf", "9", "-pix_fmt", "yuv444p", p+"_.mkv"], stdin=subprocess.PIPE); q = None; D = []; hl = []
     for i in range(N):
-        im = S.frame(i); k = torch(s, i/FPS); im = im*k if k != 1 else im; g = look.grade(im, seed=f0+i, **L); w.stdin.write(g.tobytes()); a = cv2.GaussianBlur(cv2.resize(g, (240, 100), interpolation=cv2.INTER_AREA).astype(np.float32).mean(2), (0, 0), 2.); d = None if q is None else np.abs(a-q); D.append((0, 0) if d is None else (d.mean(), d.max())); q = a
+        comp.HEAL[0] = 0; im = S.frame(i); hl.append((comp.HEAL[0], i)); k = torch(s, i/FPS); im = im*k if k != 1 else im; g = look.grade(im, seed=f0+i, **L); w.stdin.write(g.tobytes()); a = cv2.GaussianBlur(cv2.resize(g, (240, 100), interpolation=cv2.INTER_AREA).astype(np.float32).mean(2), (0, 0), 2.); d = None if q is None else np.abs(a-q); D.append((0, 0) if d is None else (d.mean(), d.max())); q = a
         if i == 0: cv2.imwrite(p+"_first.png", g[..., ::-1])
-    w.stdin.close(); assert w.wait() == 0; os.replace(p+"_.mkv", p+".mkv"); D = np.array(D); np.save(p+".npy", D); pop(s, D)
+    w.stdin.close(); assert w.wait() == 0; os.replace(p+"_.mkv", p+".mkv"); D = np.array(D); np.save(p+".npy", D); pop(s, D); print("   healed px, frame:", sorted(hl)[::-1][:4], flush=True)      # 어느 키프레임에서도 못 본 배경을 메운 화소 수 (많으면 키프레임을 더 넣을 것)
 def pop(s, D):
     """이웃 프레임보다 갑자기 크게 바뀐 곳을 찾음"""
     o = []
