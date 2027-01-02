@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>모델·노력 감잡기</title>
+<meta name="claude:search" content="질문이나 프롬프트를 붙여넣으면 어울리는 Claude 모델과 노력(effort) 수준을 표 위에 짚어 주고 이유를 보여 주는 한국어 미니앱. 키워드 규칙으로 판단하는 모델 추천기, model picker.">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#111,#f3efe9);--p:light-dark(#fff,#24211e);--a:light-dark(#c8371e,#d9482e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0 auto;max-width:720px;padding:20px 16px;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif;word-break:keep-all}
+h1{font-size:32px;line-height:1.05;margin:0 0 14px}
+textarea{width:100%;height:120px;padding:12px;font:inherit;background:var(--p);color:inherit;border:2px solid var(--ink)}
+button{font:inherit;font-size:14px;min-height:44px;padding:0 12px;margin:6px 6px 0 0;background:none;color:inherit;border:1px solid}
+label{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-right:16px}input{width:20px;height:20px;accent-color:var(--a)}
+:focus-visible{outline:3px solid var(--a);outline-offset:2px}
+h2{font-size:32px;line-height:1.15;margin:16px 0 4px}p,ul{margin:4px 0 12px}ul{padding-left:20px}
+table{width:100%;table-layout:fixed;border-spacing:3px;font-size:13px}th{font-weight:600}td{height:38px;background:var(--p);text-align:center}
+.on{background:var(--a);color:#fff;font-weight:700}small{font-size:13px}
+</style></head><body>
+<h1>모델·노력 감잡기</h1>
+<textarea id="q" aria-label="질문이나 프롬프트" placeholder="질문이나 프롬프트를 붙여넣으세요"></textarea>
+<div id="ex"></div>
+<label><input type="checkbox" id="hi">틀리면 곤란함</label><label><input type="checkbox" id="lo">속도·비용 우선</label>
+<div aria-live="polite"><h2 id="r"></h2><p id="d"></p><ul id="w"></ul></div>
+<table id="t"></table>
+<p><small>단어와 길이로 어림잡는 규칙이라 정답은 아닙니다. 입력은 이 화면 밖으로 전송되지 않습니다. 결과가 아쉬우면 노력을 먼저 한 칸 올리고, 그래도 부족하면 모델을 올려 보세요.</small></p>
+<script>{
+const $=i=>document.getElementById(i);
+const M=[['Haiku','단순하고 빠른 일'],['Sonnet','일상 업무와 보통 코딩'],['Opus','복잡한 코딩과 깊은 분석'],['Fable','가장 어렵고 긴 작업']];
+const E=[['낮음','low: 바로 답'],['보통','medium: 조금 생각'],['높음','high: 꼼꼼히 검토'],['매우 높음','xhigh: 오래 파고듦'],['최대','max: 비용 무관, 드물게']];
+// [패턴, 이유, 모델 가감, 노력 가감]
+const R=[
+[/번역|맞춤법|오타|요약|분류|변환|추출|뜻이|translate|summar|typo|classify/i,'정해진 답에 가까운 단순 처리',-1,-1],
+[/코드|코딩|함수|버그|에러|스크립트|웹사이트|앱|\b(code|bug|function|script|app|api|sql)\b/i,'코드를 다루거나 만드는 작업',.5,.5],
+[/아키텍처|설계|리팩터|리팩토|마이그레이션|대규모|동시성|보안|architect|refactor|migrat|security/i,'구조 전체를 봐야 하는 작업',1,1],
+[/증명|수학|최적화|원인|분석|전략|비교|추론|prove|optimi|analy|strateg|compare/i,'여러 단계를 따져야 하는 추론',.5,.9],
+[/알아서|끝까지|처음부터|전체|여러 파일|자동으로|end.to.end|autonom|entire/i,'길게 스스로 진행하는 작업',1,1],
+[/계약|법률|소송|의료|진단|세금|투자|논문|결제|contract|legal|medical|\btax/i,'틀렸을 때 손해가 큰 주제',1,1],
+[/간단|빨리|짧게|대충|한 줄|최소|quick|brief|simple/i,'가볍게 끝내 달라는 요청',-.5,-1]];
+const X=['이 문장 영어로 번역해줘','거래처에 보낼 일정 변경 메일 써줘','로그인 버그 원인 분석하고 코드 고쳐줘','결제 시스템 전체를 새 아키텍처로 마이그레이션해줘. 끝까지 알아서 진행해줘'];
+function go(){
+ const s=$('q').value.trim();let m=1,e=1,w=[];
+ const add=(t,a,b)=>{w.push(t);m+=a;e+=b};
+ if(s){
+  R.forEach(([p,t,a,b])=>p.test(s)&&add(t,a,b));
+  if(!w.length)s.length<25&&!/써|쓰|작성|만들|write|make/i.test(s)?add('짧고 단순한 질문',-1,-1):w.push('특별히 어려운 신호가 없는 일반 요청');
+  if(s.length>600)add('조건이나 자료가 긴 프롬프트',.5,.5);
+  if($('hi').checked)add('틀리면 곤란하다고 표시함',.5,1);
+  if($('lo').checked)add('속도와 비용을 우선함',-1,-1);
+ }
+ m=Math.max(0,Math.min(3,Math.round(m)));e=Math.max(0,Math.min($('hi').checked?4:3,Math.round(e)));
+ $('r').textContent=s?`${M[m][0]} · 노력 ${E[e][0]}`:'무엇을 시킬 건가요?';
+ $('d').textContent=s?`${M[m][1]} / ${E[e][1]}`:'입력하거나 예시를 누르면 바로 짚어 드립니다.';
+ $('w').innerHTML=w.map(t=>`<li>${t}</li>`).join('');
+ $('t').innerHTML='<tr><th>노력</th>'+M.map(x=>`<th>${x[0]}</th>`).join('')+'</tr>'+E.map((x,i)=>`<tr><th>${x[0]}</th>`+M.map((_,j)=>s&&i==e&&j==m?'<td class="on">추천</td>':'<td></td>').join('')+'</tr>').reverse().join('');
+}
+$('ex').innerHTML=['번역','메일','버그 수정','대형 작업'].map((t,i)=>`<button data-i="${i}">${t}</button>`).join('');
+$('ex').onclick=v=>{const i=v.target.dataset.i;if(i){$('q').value=X[i];go()}};
+for(const i of['q','hi','lo'])$(i).oninput=go;
+const h=window.claude?.hot,start=d=>{if(d?.q!=null){$('q').value=d.q;$('hi').checked=d.hi;$('lo').checked=d.lo}go()};
+h?.snapshot?.(()=>({q:$('q').value,hi:$('hi').checked,lo:$('lo').checked}));
+h?.ready?h.ready(start):start(h?.data);
+}</script></body></html>
