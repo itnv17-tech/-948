@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>모델·노력 감잡기</title>
-<meta name="claude:search" content="질문이나 프롬프트를 붙여넣으면 어울리는 Claude 모델과 노력(effort) 수준을 표 위에 짚어 주고 이유를 보여 주고, 같은 질문을 Haiku, Sonnet, Opus, Fable에 실제로 보내 답변을 나란히 비교하는 한국어 미니앱. 키워드 규칙으로 판단하는 모델 추천기, model picker.">
+<title>AI 고르기</title>
+<meta name="claude:search" content="할 일이나 질문을 한 번 적으면 GPT, 클로드, 제미나이, 뮤즈, 피클을 어떤 순서로 쓸지, 클로드라면 채팅, 코드, 프로젝트, 듀엣 중 어디서 어떤 모델과 노력으로 할지 알려 주고, 네 모델의 실제 답변을 비교하는 한국어 미니앱. AI 추천기, model picker.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#111,#f3efe9);--p:light-dark(#fff,#24211e);--a:light-dark(#c8371e,#d9482e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -20,24 +20,47 @@ table{width:100%;table-layout:fixed;border-spacing:3px;font-size:13px}th{font-we
 #c div{white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;font-size:15px;margin-top:6px}
 select{font:inherit;min-height:44px;background:var(--p);color:inherit;border:1px solid;padding:0 8px}[hidden]{display:none!important}
 #k{table-layout:auto;font-size:15px}#k th,#k td{text-align:left;padding:8px 10px;height:auto}#k th{white-space:nowrap}
+h2{font-size:24px;line-height:1.25;margin:28px 0 6px}#ar,#r{font-size:28px;margin:0 0 6px;color:var(--a);font-weight:700;line-height:1.2}
+ol h3{margin:0;font-size:18px}ol{list-style:none;padding:0;margin:0}ol li{background:var(--p);padding:12px;margin-bottom:6px}ol p{margin:0}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;font-size:14px;margin:0}summary{min-height:44px;line-height:44px;cursor:pointer}
+dl{margin:0}dt{font-weight:700;margin-top:10px}dd{margin:0}
 </style></head><body>
-<h1>모델·노력 감잡기</h1>
-<textarea id="q" aria-label="질문이나 프롬프트" placeholder="질문이나 프롬프트를 붙여넣으세요"></textarea>
+<h1>AI 고르기</h1>
+<textarea id="q" aria-label="질문이나 프롬프트" placeholder="질문이나 할 일을 적으세요"></textarea>
 <div id="ex"></div>
-<label><input type="checkbox" id="hi">틀리면 곤란함</label><label><input type="checkbox" id="lo">속도·비용 우선</label>
-<div aria-live="polite"><h2 id="r"></h2><p id="d"></p><ul id="w"></ul></div>
-<table id="t"></table>
-<h2>클로드 어디에 시킬까</h2>
+<label><input type="checkbox" id="hi">틀리면 곤란함</label><label><input type="checkbox" id="lo">속도·비용 우선</label><label><input type="checkbox" id="one">AI 하나만 쓸래요</label>
+<h2>어느 AI에게</h2><p id="ar" aria-live="polite"></p><ol id="s"></ol>
+<details><summary>AI별 특징과 같이 쓰는 요령</summary><dl id="a"></dl><p>평소엔 생각하는 AI 하나에 대신 해 주는 AI 하나면 충분합니다.</p>
+<p>다음 AI로 넘길 때는 대화 전체 말고 결론, 조건, 출처만 요약해 붙이세요.</p>
+<p>중요한 일은 다른 회사 AI에게 틀린 곳을 찾게 하세요. 둘의 답이 갈리는 부분만 직접 확인하면 됩니다.</p>
+<p>예약과 결제는 조건을 다 정한 뒤 맡기고, 마지막 승인은 직접 하세요.</p></details>
+<h2>클로드로 한다면</h2><div aria-live="polite"><p id="r"></p><p id="d"></p><ul id="w"></ul></div>
 <table id="k"></table>
+<table id="t"></table>
 <h2>모델별 실제 답변</h2>
 <p id="n">연결을 확인하는 중입니다.</p>
 <div id="ask" hidden><label>노력 <select id="ef"><option value="low">낮음</option><option value="medium" selected>보통</option><option value="high">높음</option></select></label><button id="all">네 모델 모두에게 묻기</button><button id="stop" hidden>중지</button>
 <div id="c"></div></div>
-<p><small>추천은 단어와 길이로 어림잡는 규칙이라 정답은 아닙니다. 묻기 버튼을 누를 때만 질문이 Claude로 전송되고 내 사용량이 쓰입니다. 결과가 아쉬우면 노력을 먼저 한 칸 올리고, 그래도 부족하면 모델을 올려 보세요.</small></p>
+<p><small>AI 특징은 2027년 1월 초 공개 자료 기준이며 자주 바뀝니다. 클로드가 만든 앱이니 클로드 평가는 감안해서 보세요. 추천은 단어와 길이로 어림잡는 규칙이라 정답은 아닙니다. 묻기 버튼을 누를 때만 질문이 Claude로 전송되고 내 사용량이 쓰입니다. 결과가 아쉬우면 노력을 먼저 한 칸 올리고, 그래도 부족하면 모델을 올려 보세요.</small></p>
 <script>{
 const $=i=>document.getElementById(i);
 const M=[['Haiku','단순하고 빠른 일'],['Sonnet','일상 업무와 보통 코딩'],['Opus','복잡한 코딩과 깊은 분석'],['Fable','가장 어렵고 긴 작업']];
 const E=[['낮음','low: 바로 답'],['보통','medium: 조금 생각'],['높음','high: 꼼꼼히 검토'],['매우 높음','xhigh: 오래 파고듦'],['최대','max: 비용 무관, 드물게']];
+const A=[
+['GPT','아이디어, 일상 질문, 이미지까지 두루 쓰는 만능형. 무엇을 쓸지 모를 때 출발점.','아쉬운 점: 상시 에이전트 닷츠는 유료 요금제 중심.'],
+['클로드','긴 문서, 글 다듬기, 코딩처럼 길고 꼼꼼한 작업.','아쉬운 점: 사진 같은 이미지 생성은 다른 AI가 낫습니다.'],
+['제미나이','최신 정보 조사, 구글 서비스와 이어지는 일, 이미지와 영상.','아쉬운 점: 전화와 결제 대행은 아직 미국 중심.'],
+['뮤즈','메타의 개인 에이전트. 인스타에 저장한 장소 활용, 국내 쇼핑몰 탐색.','아쉬운 점: 2026년 12월 국내 출시라 검증이 적고, 결제는 직접 해야 합니다.'],
+['피클','전화 대행, 예약, 예매, 주문, 약속 조율처럼 실제 처리가 필요한 일.','아쉬운 점: 무료 사용량 제한이 있고 일부 국내 사이트는 막힐 수 있습니다.']];
+// 여러 AI 조합: [패턴, AI, 대신 쓸 AI, 할 일, 프롬프트], 순서가 곧 작업 순서
+const T=[
+[/조사|자료|최신|검색|리서치|트렌드|뉴스|유튜브|시장|여행|맛집|가격|코스|구글/,'제미나이','GPT','최신 자료 모으기','아래 일에 필요한 최신 정보를 찾아 핵심만 표로 정리하고 출처 링크와 날짜를 붙여줘.'],
+[/아이디어|기획|이름|컨셉|콘셉트|고민|브레인|계획|여행/,'GPT','클로드','방향과 아이디어 넓히기','아래 일에 대해 서로 다른 방향 5가지를 내고, 장단점과 추천 하나를 골라줘.'],
+[/마이그레이션|아키텍처|리팩터|스크립트|함수|에러|코드|코딩|개발|앱|버그|웹사이트|보고서|논문|계약|문서|글쓰|블로그|제안서|발표|요약|번역|자소서|자기소개서|메일|대본|써줘|써 줘/,'클로드','GPT','본문이나 코드 완성하기','아래 일을 완성본으로 만들어줘. 빠진 조건이 있으면 먼저 질문하고, 확실하지 않은 부분은 표시해줘.'],
+[/이미지|그림|포스터|썸네일|로고|영상|카드뉴스|일러스트/,'GPT','제미나이','이미지 만들기 (영상은 제미나이)','아래 일에 쓸 이미지를 만들어줘. 먼저 구도와 분위기를 두 가지 제안해줘.'],
+[/인스타|릴스|쇼핑|올리브영|무신사|쿠팡|옷|선물|장보기/,'뮤즈','피클','저장한 장소와 상품에서 고르기','아래 조건에 맞는 후보를 3개로 추려줘. 결제 직전에 멈추고 나에게 확인받아줘.'],
+[/예약|전화|예매|민원|주문|약속|배달/,'피클','뮤즈','전화, 예약, 주문 처리하기','아래 일을 처리해줘. 날짜, 인원, 금액을 먼저 확인받고, 승인 전에는 결제하지 마.']];
+let L=[];
 const ID=[['claude-haiku-5-5','quick'],['claude-sonnet-5-6','default'],['claude-opus-5-6','complex'],['claude-fable-5-2','complex']];
 // [패턴, 이유, 모델 가감, 노력 가감]
 const R=[
@@ -49,7 +72,7 @@ const R=[
 [/알아서|끝까지|처음부터|전체|여러 파일|자동으로|end.to.end|autonom|entire/i,'길게 스스로 진행하는 작업',1,1],
 [/계약|법률|소송|의료|진단|세금|투자|논문|결제|contract|legal|medical|\btax/i,'틀렸을 때 손해가 큰 주제',1,1],
 [/간단|빨리|짧게|대충|한 줄|최소|quick|brief|simple/i,'가볍게 끝내 달라는 요청',-.5,-1]];
-const X=['이 문장 영어로 번역해줘','거래처에 보낼 일정 변경 메일 써줘','로그인 버그 원인 분석하고 코드 고쳐줘','결제 시스템 전체를 새 아키텍처로 마이그레이션해줘. 끝까지 알아서 진행해줘'];
+const X=[['깊은 질문','언어의 본질은 무엇일까'],['번역','이 문장 영어로 번역해줘'],['여행','부산 여행 코스 짜고 맛집 예약까지'],['블로그','최신 트렌드 조사해서 블로그 글 쓰고 썸네일 이미지 만들기'],['버그 수정','로그인 버그 원인 분석하고 코드 고쳐줘'],['대형 작업','결제 시스템 전체를 새 아키텍처로 마이그레이션해줘. 끝까지 알아서 진행해줘']];
 const K=[['채팅','지금 한 가지를 묻고 답을 받을 때'],['코드','파일이나 앱을 실제로 만들고 고칠 때'],['프로젝트','한 번에 안 끝나고 일감이 계속 생길 때'],['듀엣','메일과 일정을 먼저 챙겨 주길 바랄 때 (유료)']];
 const where=s=>/프로젝트|대규모|마이그레이션|몇 주|몇 달|장기|끝까지/.test(s)?2:/매일|매주|아침마다|메일함|받은 메일|일정 관리|챙겨|리마인드|알림/.test(s)?3:/코드|코딩|개발|앱|버그|웹사이트|스크립트|저장소/.test(s)?1:0;
 let best=-1,sample=null,ctl=null,run=0,asked='';
@@ -73,7 +96,21 @@ async function ask(list){
  }));
  if(ctl==my&&!--run)$('stop').hidden=true;
 }
+function team(s){
+ L=s?T.filter(x=>x[0].test(s)).map(x=>x.slice(1)):[];
+ if(s&&!L.length)L=[['GPT','제미나이','먼저 물어보기','아래 질문에 결론부터 짧게 답하고, 더 알아야 할 것을 알려줘.']];
+ // 하나만 쓸 때는 실제 결과물을 내는 마지막 단계의 AI를 고른다
+ if($('one').checked)L=L.slice(-1);
+ else if($('hi').checked&&L.length){
+  const i=L.findLastIndex(x=>!/뮤즈|피클/.test(x[0])),by=i<0?'클로드':L[i][0]=='클로드'?'GPT':'클로드';
+  L.splice(i+1,0,[by,'제미나이','다른 AI로 검증하기','아래 일과 앞 단계 결과를 비판적으로 검토해줘. 틀린 사실, 빠진 조건, 위험한 부분만 이유와 함께 짚어줘.']);
+ }
+ $('ar').textContent=s?L.map(x=>x[0]).filter((x,i,a)=>x!=a[i-1]).join(' → '):'무엇을 시킬 건가요?';
+ $('s').innerHTML=L.map((x,i)=>`<li><h3>${x[0]}</h3><p>${x[2]} <small>(없으면 ${x[1]})</small></p><details><summary>복사할 프롬프트</summary><pre></pre><button data-i="${i}">프롬프트 복사</button></details></li>`).join('');
+ document.querySelectorAll('pre').forEach((p,i)=>p.textContent=L[i][3]+`\n\n할 일: ${s}`+(i?'\n앞 단계 결과: (여기에 요약 붙여넣기)':''));
+}
 function go(){
+ team($('q').value.trim());
  if(asked&&$('q').value.trim()!=asked){ctl?.abort();ctl=null;run=0;asked='';$('stop').hidden=true;cards()}
  const s=$('q').value.trim();let m=1,e=1,w=[];
  best=-1;
@@ -88,19 +125,23 @@ function go(){
  m=Math.max(0,Math.min(3,Math.round(m)));e=Math.max(0,Math.min($('hi').checked?4:3,Math.round(e)));
  best=s?m:-1;mark();
  const k=s?where(s):-1;$('k').innerHTML=K.map((x,i)=>`<tr><th>${x[0]}</th><td${i==k?' class="on"':''}>${x[1]}</td></tr>`).join('');
- $('r').textContent=s?`${M[m][0]} · 노력 ${E[e][0]}`:'무엇을 시킬 건가요?';
- $('d').textContent=s?`${M[m][1]} / ${E[e][1]}`:'입력하거나 예시를 누르면 바로 짚어 드립니다.';
+ $('r').textContent=s?`${M[m][0]} · 노력 ${E[e][0]}`:'';
+ $('d').textContent=s?`${M[m][1]} / ${E[e][1]}`:'위에 적으면 어디서 어떤 모델로 할지 나옵니다.';
  $('w').innerHTML=w.map(t=>`<li>${t}</li>`).join('');
  $('t').innerHTML='<tr><th>노력</th>'+M.map(x=>`<th>${x[0]}</th>`).join('')+'</tr>'+E.map((x,i)=>`<tr><th>${x[0]}</th>`+M.map((_,j)=>s&&i==e&&j==m?'<td class="on">추천</td>':'<td></td>').join('')+'</tr>').reverse().join('');
 }
-$('ex').innerHTML=['번역','메일','버그 수정','대형 작업'].map((t,i)=>`<button data-i="${i}">${t}</button>`).join('');
-$('ex').onclick=v=>{const i=v.target.dataset.i;if(i){$('q').value=X[i];go()}};
+$('ex').innerHTML=X.map((x,i)=>`<button data-i="${i}">${x[0]}</button>`).join('');
+$('ex').onclick=v=>{const i=v.target.dataset.i;if(i){$('q').value=X[i][1];go()}};
 cards();
+$('a').innerHTML=A.map(x=>`<dt>${x[0]}</dt><dd>${x[1]}<br><small>${x[2]}</small></dd>`).join('');
+$('s').onclick=async v=>{const b=v.target;if(!b.dataset.i)return;
+ try{await navigator.clipboard.writeText(b.previousElementSibling.textContent);b.textContent='복사했어요'}
+ catch{getSelection().selectAllChildren(b.previousElementSibling);b.textContent='선택된 글을 직접 복사하세요'}};
 $('c').onclick=v=>{const i=v.target.dataset.i;if(i)ask([+i])};$('all').onclick=()=>ask([0,1,2,3]);$('stop').onclick=()=>ctl?.abort();
 (async()=>{sample=await window.claude?.use?.('sample').catch(()=>null)??null;
  $('ask').hidden=!sample;$('n').textContent=sample?'같은 질문을 같은 노력으로 보내 차이를 직접 비교해 보세요. 상위 모델일수록 오래 걸리고 사용량도 더 듭니다.':'이 화면에서는 모델을 부를 수 없습니다. Claude 앱이나 claude.ai에서 열어 주세요.'})();
-for(const i of['q','hi','lo'])$(i).oninput=go;
-const h=window.claude?.hot,start=d=>{if(d?.q!=null){$('q').value=d.q;$('hi').checked=d.hi;$('lo').checked=d.lo}go()};
-h?.snapshot?.(()=>({q:$('q').value,hi:$('hi').checked,lo:$('lo').checked}));
+for(const i of['q','hi','lo','one'])$(i).oninput=go;
+const h=window.claude?.hot,start=d=>{if(d?.q!=null){$('q').value=d.q;$('hi').checked=d.hi;$('lo').checked=d.lo;$('one').checked=!!d.one}go()};
+h?.snapshot?.(()=>({q:$('q').value,hi:$('hi').checked,lo:$('lo').checked,one:$('one').checked}));
 h?.ready?h.ready(start):start(h?.data);
 }</script></body></html>
