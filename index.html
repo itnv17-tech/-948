@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
 <title>모델·노력 감잡기</title>
-<meta name="claude:search" content="질문이나 프롬프트를 붙여넣으면 어울리는 Claude 모델과 노력(effort) 수준을 표 위에 짚어 주고 이유를 보여 주는 한국어 미니앱. 키워드 규칙으로 판단하는 모델 추천기, model picker.">
+<meta name="claude:search" content="질문이나 프롬프트를 붙여넣으면 어울리는 Claude 모델과 노력(effort) 수준을 표 위에 짚어 주고 이유를 보여 주고, 같은 질문을 Haiku, Sonnet, Opus, Fable에 실제로 보내 답변을 나란히 비교하는 한국어 미니앱. 키워드 규칙으로 판단하는 모델 추천기, model picker.">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#111,#f3efe9);--p:light-dark(#fff,#24211e);--a:light-dark(#c8371e,#d9482e)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
@@ -15,6 +15,10 @@ label{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-righ
 h2{font-size:32px;line-height:1.15;margin:16px 0 4px}p,ul{margin:4px 0 12px}ul{padding-left:20px}
 table{width:100%;table-layout:fixed;border-spacing:3px;font-size:13px}th{font-weight:600}td{height:38px;background:var(--p);text-align:center}
 .on{background:var(--a);color:#fff;font-weight:700}small{font-size:13px}
+#c{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));margin:12px 0}
+#c section{background:var(--p);padding:12px}#c h3{margin:0;font-size:18px}#c section.best h3{color:var(--a)}
+#c div{white-space:pre-wrap;overflow-wrap:anywhere;max-height:340px;overflow:auto;font-size:15px;margin-top:6px}
+select{font:inherit;min-height:44px;background:var(--p);color:inherit;border:1px solid;padding:0 8px}[hidden]{display:none!important}
 </style></head><body>
 <h1>모델·노력 감잡기</h1>
 <textarea id="q" aria-label="질문이나 프롬프트" placeholder="질문이나 프롬프트를 붙여넣으세요"></textarea>
@@ -22,13 +26,19 @@ table{width:100%;table-layout:fixed;border-spacing:3px;font-size:13px}th{font-we
 <label><input type="checkbox" id="hi">틀리면 곤란함</label><label><input type="checkbox" id="lo">속도·비용 우선</label>
 <div aria-live="polite"><h2 id="r"></h2><p id="d"></p><ul id="w"></ul></div>
 <table id="t"></table>
-<p><small>단어와 길이로 어림잡는 규칙이라 정답은 아닙니다. 입력은 이 화면 밖으로 전송되지 않습니다. 결과가 아쉬우면 노력을 먼저 한 칸 올리고, 그래도 부족하면 모델을 올려 보세요.</small></p>
+<h2>모델별 실제 답변</h2>
+<p id="n">연결을 확인하는 중입니다.</p>
+<div id="ask" hidden><label>노력 <select id="ef"><option value="low">낮음</option><option value="medium" selected>보통</option><option value="high">높음</option></select></label><button id="all">네 모델 모두에게 묻기</button><button id="stop" hidden>중지</button>
+<div id="c"></div></div>
+<p><small>추천은 단어와 길이로 어림잡는 규칙이라 정답은 아닙니다. 묻기 버튼을 누를 때만 질문이 Claude로 전송되고 내 사용량이 쓰입니다. 결과가 아쉬우면 노력을 먼저 한 칸 올리고, 그래도 부족하면 모델을 올려 보세요.</small></p>
 <script>{
 const $=i=>document.getElementById(i);
 const M=[['Haiku','단순하고 빠른 일'],['Sonnet','일상 업무와 보통 코딩'],['Opus','복잡한 코딩과 깊은 분석'],['Fable','가장 어렵고 긴 작업']];
 const E=[['낮음','low: 바로 답'],['보통','medium: 조금 생각'],['높음','high: 꼼꼼히 검토'],['매우 높음','xhigh: 오래 파고듦'],['최대','max: 비용 무관, 드물게']];
+const ID=[['claude-haiku-5-5','quick'],['claude-sonnet-5-6','default'],['claude-opus-5-6','complex'],['claude-fable-5-2','complex']];
 // [패턴, 이유, 모델 가감, 노력 가감]
 const R=[
+[/본질|철학|인생|삶의|삶이|존재|자유의지|의식이|의식은|윤리|도덕|정의란|진리|행복이란|사랑이란|인간이란|essence|philosoph|meaning of life|ethic/i,'짧아도 깊게 생각해야 하는 열린 질문',1,1],
 [/번역|맞춤법|오타|요약|분류|변환|추출|뜻이|translate|summar|typo|classify/i,'정해진 답에 가까운 단순 처리',-1,-1],
 [/코드|코딩|함수|버그|에러|스크립트|웹사이트|앱|\b(code|bug|function|script|app|api|sql)\b/i,'코드를 다루거나 만드는 작업',.5,.5],
 [/아키텍처|설계|리팩터|리팩토|마이그레이션|대규모|동시성|보안|architect|refactor|migrat|security/i,'구조 전체를 봐야 하는 작업',1,1],
@@ -37,17 +47,41 @@ const R=[
 [/계약|법률|소송|의료|진단|세금|투자|논문|결제|contract|legal|medical|\btax/i,'틀렸을 때 손해가 큰 주제',1,1],
 [/간단|빨리|짧게|대충|한 줄|최소|quick|brief|simple/i,'가볍게 끝내 달라는 요청',-.5,-1]];
 const X=['이 문장 영어로 번역해줘','거래처에 보낼 일정 변경 메일 써줘','로그인 버그 원인 분석하고 코드 고쳐줘','결제 시스템 전체를 새 아키텍처로 마이그레이션해줘. 끝까지 알아서 진행해줘'];
+let best=-1,sample=null,ctl=null,run=0,asked='';
+// 답변의 간단한 마크다운만 표시한다 (먼저 이스케이프)
+const md=t=>t.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])).replace(/^#+ (.*)$/gm,'<b>$1</b>').replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');
+const ERR={not_granted:'Claude 사용을 허용해야 답을 볼 수 있습니다.',rate_limited:'사용 한도에 걸렸습니다. 잠시 뒤 다시 눌러 주세요.',cancelled:'중지했습니다.',refused:'이 질문에는 답하지 않았습니다.',session_expired:'다시 로그인해 주세요.',sampling_disabled:'이 계정에서는 쓸 수 없습니다.'};
+function cards(){$('c').innerHTML=M.map((x,i)=>`<section><h3>${x[0]}</h3><small></small><div tabindex="0">아직 묻지 않았습니다.</div><button data-i="${i}">${x[0]}에게만 묻기</button></section>`).join('');mark()}
+function mark(){[...$('c').children].forEach((x,i)=>{x.className=i==best?'best':'';x.firstChild.textContent=M[i][0]+(i==best?' (추천)':'')})}
+async function ask(list){
+ const q=$('q').value.trim();if(!q){$('q').focus();return}
+ if(!run||ctl.signal.aborted){ctl=new AbortController();run=0}
+ const my=ctl;run++;asked=q;$('stop').hidden=false;
+ await Promise.all(list.map(async i=>{
+  const [,info,out]=$('c').children[i].children,t0=Date.now();
+  info.textContent='';out.textContent='생각 중...';const id=out.id_={},old=()=>out.id_!=id;
+  try{
+   const a=await sample(q,{model:ID[i][0],modelTier:ID[i][1],effort:$('ef').value,signal:my.signal,onText:({text})=>{if(!old())out.innerHTML=md(text)}});
+   if(old())return;
+   info.textContent=`${Math.round((Date.now()-t0)/1000)}초, ${a.text.length}자`+(a.modelApplied?'':' · 이 모델을 쓸 수 없어 다른 모델이 대신 답했습니다')+(a.truncated?' · 답이 길어 중간에 끊겼습니다':'');
+  }catch(e){if(old())return;out.innerHTML=md(e.text??'');info.textContent=ERR[e.code]||'답을 받지 못했습니다. 다시 눌러 주세요.'}
+ }));
+ if(ctl==my&&!--run)$('stop').hidden=true;
+}
 function go(){
+ if(asked&&$('q').value.trim()!=asked){ctl?.abort();ctl=null;run=0;asked='';$('stop').hidden=true;cards()}
  const s=$('q').value.trim();let m=1,e=1,w=[];
+ best=-1;
  const add=(t,a,b)=>{w.push(t);m+=a;e+=b};
  if(s){
   R.forEach(([p,t,a,b])=>p.test(s)&&add(t,a,b));
-  if(!w.length)s.length<25&&!/써|쓰|작성|만들|write|make/i.test(s)?add('짧고 단순한 질문',-1,-1):w.push('특별히 어려운 신호가 없는 일반 요청');
+  if(!w.length)s.length<25&&/몇|언제|어디|누구|누가|얼마|수도|when|where|who/i.test(s)?add('답이 정해진 짧은 질문',-1,-1):w.push('특별히 어려운 신호가 없는 일반 요청');
   if(s.length>600)add('조건이나 자료가 긴 프롬프트',.5,.5);
   if($('hi').checked)add('틀리면 곤란하다고 표시함',.5,1);
   if($('lo').checked)add('속도와 비용을 우선함',-1,-1);
  }
  m=Math.max(0,Math.min(3,Math.round(m)));e=Math.max(0,Math.min($('hi').checked?4:3,Math.round(e)));
+ best=s?m:-1;mark();
  $('r').textContent=s?`${M[m][0]} · 노력 ${E[e][0]}`:'무엇을 시킬 건가요?';
  $('d').textContent=s?`${M[m][1]} / ${E[e][1]}`:'입력하거나 예시를 누르면 바로 짚어 드립니다.';
  $('w').innerHTML=w.map(t=>`<li>${t}</li>`).join('');
@@ -55,6 +89,10 @@ function go(){
 }
 $('ex').innerHTML=['번역','메일','버그 수정','대형 작업'].map((t,i)=>`<button data-i="${i}">${t}</button>`).join('');
 $('ex').onclick=v=>{const i=v.target.dataset.i;if(i){$('q').value=X[i];go()}};
+cards();
+$('c').onclick=v=>{const i=v.target.dataset.i;if(i)ask([+i])};$('all').onclick=()=>ask([0,1,2,3]);$('stop').onclick=()=>ctl?.abort();
+(async()=>{sample=await window.claude?.use?.('sample').catch(()=>null)??null;
+ $('ask').hidden=!sample;$('n').textContent=sample?'같은 질문을 같은 노력으로 보내 차이를 직접 비교해 보세요. 상위 모델일수록 오래 걸리고 사용량도 더 듭니다.':'이 화면에서는 모델을 부를 수 없습니다. Claude 앱이나 claude.ai에서 열어 주세요.'})();
 for(const i of['q','hi','lo'])$(i).oninput=go;
 const h=window.claude?.hot,start=d=>{if(d?.q!=null){$('q').value=d.q;$('hi').checked=d.hi;$('lo').checked=d.lo}go()};
 h?.snapshot?.(()=>({q:$('q').value,hi:$('hi').checked,lo:$('lo').checked}));
